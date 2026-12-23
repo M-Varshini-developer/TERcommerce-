@@ -1,0 +1,2605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tech Escape Room — Levels 1–4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0d0906;
+    --panel:#171009e6;
+    --line:#4a3520;
+    --ember:#e0a458;
+    --ember-dim:#8a6636;
+    --ghost:#bfe9e0;
+    --wrong:#b2453a;
+    --correct:#6fae7e;
+    --text:#f1e6d6;
+    --text-dim:#b8a98f;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden;font-family:'Inter',sans-serif;color:var(--text);}
+  #gameCanvas{position:fixed;inset:0;display:block;}
+
+  /* ---------- HUD ---------- */
+  #hud{
+    position:fixed;top:18px;left:18px;z-index:20;
+    background:var(--panel);border:1px solid var(--line);
+    padding:14px 18px;border-radius:2px;
+    min-width:230px;
+    backdrop-filter:blur(3px);
+  }
+  #hud .row{display:flex;justify-content:space-between;gap:20px;font-size:13px;letter-spacing:.04em;margin:3px 0;color:var(--text-dim);}
+  #hud .row span.val{color:var(--ember);font-weight:600;}
+  #hud .row.wrong span.val{color:var(--wrong);}
+  #hud .row.code span.val{color:var(--ghost);}
+  #hud .row.timer span.val{color:var(--ghost);}
+  #hud h1{font-family:'Cinzel',serif;font-size:14px;margin:0 0 8px 0;color:var(--text);font-weight:700;letter-spacing:.03em;}
+
+  #prompt{
+    position:fixed;bottom:70px;left:50%;transform:translateX(-50%);
+    background:#000000b3;border:1px solid var(--ember-dim);
+    padding:8px 18px;border-radius:2px;font-size:13px;letter-spacing:.05em;
+    color:var(--ember);z-index:20;transition:opacity .2s;
+  }
+  #controls{
+    position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+    font-size:11px;color:var(--text-dim);letter-spacing:.04em;z-index:20;
+    text-align:center;
+  }
+
+  .hidden{display:none !important;}
+
+  /* ---------- Toast ---------- */
+  #toast{
+    position:fixed;top:90px;left:50%;transform:translateX(-50%);
+    font-family:'Cinzel',serif;font-size:18px;letter-spacing:.06em;
+    padding:10px 26px;border:1px solid var(--line);background:#000000cc;
+    z-index:30;opacity:0;transition:opacity .35s, transform .35s;
+    pointer-events:none;text-align:center;
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(6px);}
+  #toast.correct{color:var(--correct);border-color:var(--correct);}
+  #toast.wrong{color:var(--wrong);border-color:var(--wrong);}
+  #toast.fake{color:var(--ember-dim);border-color:var(--ember-dim);}
+
+  /* ---------- Question Modal ---------- */
+  #questionModal{
+    position:fixed;inset:0;z-index:40;
+    background:radial-gradient(ellipse at center, #1a120bcc 0%, #000000e8 100%);
+    display:flex;align-items:center;justify-content:center;
+  }
+  #qCard{
+    width:min(520px,88vw);
+    background:var(--panel);border:1px solid var(--line);
+    padding:30px 32px;border-radius:2px;
+  }
+  #qCard .label{font-size:11px;letter-spacing:.15em;color:var(--ember-dim);margin-bottom:10px;}
+  #qCard h2{font-family:'Cinzel',serif;font-size:20px;line-height:1.4;margin:0 0 22px 0;color:var(--text);font-weight:600;}
+  .opt{
+    display:block;width:100%;text-align:left;
+    background:#0000;border:1px solid var(--line);color:var(--text);
+    padding:12px 16px;margin:8px 0;font-size:14px;border-radius:2px;
+    cursor:pointer;transition:border-color .15s, background .15s;
+    font-family:'Inter',sans-serif;
+  }
+  .opt:hover{border-color:var(--ember);background:#e0a45814;}
+  .opt .k{color:var(--ember-dim);margin-right:10px;}
+
+  /* ---------- Puzzle Modal (Level 3 — incomplete program) ---------- */
+  #puzzleModal{
+    position:fixed;inset:0;z-index:40;
+    background:radial-gradient(ellipse at center, #0b1a1acc 0%, #000000e8 100%);
+    display:flex;align-items:center;justify-content:center;
+  }
+  #puzzleCard{
+    width:min(480px,88vw);
+    background:var(--panel);border:1px solid var(--ghost);
+    padding:28px 30px;border-radius:2px;text-align:center;
+  }
+  #puzzleCard .label{font-size:11px;letter-spacing:.15em;color:var(--ghost);margin-bottom:12px;}
+  .program{
+    font-family:'JetBrains Mono',monospace;font-size:14px;line-height:1.7;
+    background:#05100e;border:1px solid var(--line);color:#d7f2ea;
+    padding:16px 18px;border-radius:2px;text-align:left;white-space:pre-wrap;
+    margin:0 0 16px 0;
+  }
+  #puzzleCard .hint{font-size:12px;color:var(--text-dim);margin:0 0 16px 0;letter-spacing:.02em;}
+  .puzzleBtnRow{display:flex;gap:10px;justify-content:center;margin-bottom:14px;}
+  .cta.small{padding:9px 16px;font-size:12px;}
+  #puzzleOutputLine{font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:.03em;padding:8px 10px;border-radius:2px;margin-bottom:4px;}
+  #puzzleOutputLine.output.success{color:var(--correct);border:1px solid var(--correct);background:#6fae7e14;}
+  #puzzleOutputLine.output.error{color:var(--wrong);border:1px solid var(--wrong);background:#b2453a14;}
+
+  /* ---------- Clue Modal (Level 3) ---------- */
+  #clueModal{
+    position:fixed;inset:0;z-index:40;
+    background:radial-gradient(ellipse at center, #0b1a1acc 0%, #000000e8 100%);
+    display:flex;align-items:center;justify-content:center;
+  }
+  #clueCard{
+    width:min(380px,86vw);
+    background:var(--panel);border:1px solid var(--ember);
+    padding:26px 28px;border-radius:2px;text-align:center;
+  }
+  #clueCard .label{font-size:11px;letter-spacing:.15em;color:var(--ember);margin-bottom:12px;}
+  #clueCard h2{font-family:'JetBrains Mono',monospace;font-size:20px;margin:0 0 20px 0;color:var(--text);font-weight:600;}
+
+  /* ---------- End Screens ---------- */
+  #endScreen{
+    position:fixed;inset:0;z-index:50;
+    display:flex;align-items:center;justify-content:center;flex-direction:column;
+    text-align:center;background:#000000d9;
+  }
+  #endScreen h1{font-family:'Cinzel',serif;font-size:clamp(20px,4vw,32px);color:var(--ember);letter-spacing:.03em;margin:0 0 14px 0;text-shadow:0 0 22px #e0a45855;}
+  #endScreen p{color:var(--text-dim);font-size:14px;margin:0 0 26px 0;max-width:480px;letter-spacing:.02em;}
+  #endScreen.fail h1{color:var(--wrong);text-shadow:0 0 22px #b2453a55;}
+  .resultsBox{margin-top:18px;padding:14px 18px;background:#000000b3;border:1px solid var(--line);
+    border-radius:4px;text-align:left;max-height:44vh;overflow-y:auto;}
+  .resultRow{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-dim);
+    padding:8px 0;border-bottom:1px solid #ffffff14;}
+  .resultRow:last-child{border-bottom:none;}
+  .resultRow strong{color:var(--ember);letter-spacing:.03em;}
+  .resultTotal strong{color:var(--correct);}
+  .cta{
+    font-family:'Cinzel',serif;letter-spacing:.06em;font-size:14px;
+    background:transparent;border:1px solid var(--ember);color:var(--ember);
+    padding:12px 30px;cursor:pointer;border-radius:2px;transition:.15s;
+  }
+  .cta:hover{background:var(--ember);color:#1a1207;}
+
+  #loadTip{position:fixed;inset:0;z-index:100;background:#0d0906;display:flex;align-items:center;justify-content:center;flex-direction:column;}
+  #loadTip h1{font-family:'Cinzel',serif;color:var(--ember);font-size:22px;letter-spacing:.08em;margin-bottom:8px;}
+  #loadTip p{color:var(--text-dim);font-size:12px;letter-spacing:.05em;}
+</style>
+</head>
+<body>
+
+<div id="loadTip"><h1>TECH ESCAPE ROOM</h1><p>entering the house...</p></div>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="hud" class="hidden">
+  <h1 id="hudTitle">LEVEL 1 — 5TH FLOOR</h1>
+  <div class="row"><span>ROUND</span><span class="val" id="hudRound">1 / 5</span></div>
+  <div class="row wrong"><span>WRONG</span><span class="val" id="hudWrong">0 / 5</span></div>
+  <div class="row code hidden" id="hudCodeRow"><span>ACCESS CODE</span><span class="val" id="hudCode">—</span></div>
+  <div class="row timer"><span>TIME</span><span class="val" id="hudTimer">20:00</span></div>
+</div>
+<div id="prompt" class="hidden">Press <b>E</b> to try this door</div>
+<div id="controls" class="hidden">MOVE — W A S D / ARROW KEYS &nbsp;&nbsp;|&nbsp;&nbsp; TURN — A/D or ←/→ &nbsp;&nbsp;|&nbsp;&nbsp; INTERACT — E</div>
+<div id="toast"></div>
+
+<div id="questionModal" class="hidden">
+  <div id="qCard">
+    <div class="label" id="qLabel">ROUND 1 — QUESTION</div>
+    <h2 id="qText"></h2>
+    <div id="qOptions"></div>
+  </div>
+</div>
+
+<div id="puzzleModal" class="hidden">
+  <div id="puzzleCard">
+    <div class="label" id="puzzleLabel">INCOMPLETE PROGRAM</div>
+    <pre class="program" id="puzzleProgram"></pre>
+    <p class="hint" id="puzzleHint">Insert the clue that correctly completes the program.</p>
+    <div class="puzzleBtnRow">
+      <button class="cta small" id="insertABtn">INSERT CLUE A</button>
+      <button class="cta small" id="insertBBtn">INSERT CLUE B</button>
+    </div>
+    <div id="puzzleOutputLine" class="hidden"></div>
+  </div>
+</div>
+
+<div id="clueModal" class="hidden">
+  <div id="clueCard">
+    <div class="label" id="clueLabel">CLUE</div>
+    <h2 id="clueText"></h2>
+    <button class="cta" id="clueOkBtn">OK</button>
+  </div>
+</div>
+
+<div id="endScreen" class="hidden">
+  <h1 id="endTitle"></h1>
+  <p id="endText"></p>
+  <button class="cta" id="endBtn">CONTINUE</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* =========================================================
+   TECH ESCAPE ROOM
+   LEVEL 1: Ghost House    (rounds 1-5)   — staircase now requires reaching the TOP
+   LEVEL 2: Mysterious Forest (rounds 6-10) — tree-log staircase, same top-trigger rule
+   LEVEL 3: Airplane Cabin (rounds 11-15) — two-clue "missing program" puzzle
+   LEVEL 4: Ship Interior  (rounds 16-20) — UNCHANGED
+   Global additions: tab-switch termination, unique-question safeguard, game timer.
+========================================================= */
+
+/* ---------------- LEVEL 1 DATA (theme/gameplay unchanged) ---------------- */
+const LEVEL1_ROUNDS = [
+  {
+    floor: "5TH FLOOR",
+    wallColor: 0x2c2016, floorColor: 0x4a3320, fogColor: 0x120c08,
+    questionPool: [
+      { text: "What is the main purpose of a business?",
+        options: ["To run schools only", "To provide goods or services", "To conduct elections", "To make laws"], correct: 1 },
+      { text: "A person who starts and runs a business is called a:",
+        options: ["Employee", "Entrepreneur", "Supplier", "Customer"], correct: 3 },
+      { text: "Which of these is a type of business organisation?",
+        options: ["Weather station", "Library period", "Sports team", "Sole proprietorship"], correct: 3 },
+      { text: "What does a customer do?",
+        options: ["Buys goods or services", "Produces goods", "Registers companies", "Collects taxes"], correct: 1 },
+      { text: "Which activity involves buying and selling goods?",
+        options: ["Gardening", "Teaching", "Trade", "Research"], correct: 2 },
+      { text: "A shop that sells goods directly to customers is part of:",
+        options: ["Retail trade", "Manufacturing only", "Mining", "Public administration"], correct: 0 }
+    ],
+    props: (g) => addFurnitureSet1(g)
+  },
+  {
+    floor: "4TH FLOOR",
+    wallColor: 0x241d1a, floorColor: 0x3c2a1c, fogColor: 0x100c0a,
+    questionPool: [
+      { text: "What is a brand name?",
+        options: ["A shop's rent", "A tax receipt", "A delivery vehicle", "A name identifying a product or business"], correct: 3 },
+      { text: "Which of these is an example of a service?",
+        options: ["A notebook", "A packet of rice", "Haircut", "A chair"], correct: 2 },
+      { text: "A person who buys a product for personal use is a:",
+        options: ["Exporter", "Wholesaler", "Manufacturer", "Consumer"], correct: 3 },
+      { text: "What is a market?",
+        options: ["A bank account", "A company logo", "A place or system where buyers and sellers interact", "A factory machine"], correct: 2 },
+      { text: "Which business usually sells goods in large quantities to retailers?",
+        options: ["Tourist", "End user", "Consumer", "Wholesaler"], correct: 3 },
+      { text: "What does a manufacturer do?",
+        options: ["Only advertises products", "Only buys for personal use", "Makes products", "Issues driving licences"], correct: 2 }
+    ],
+    props: (g) => addFurnitureSet2(g)
+  },
+  {
+    floor: "3RD FLOOR",
+    wallColor: 0x231b12, floorColor: 0x362615, fogColor: 0x0e0a08,
+    questionPool: [
+      { text: "Which of these is commonly used to identify a company visually?",
+        options: ["PIN code", "Shelf number", "Invoice number", "Logo"], correct: 3 },
+      { text: "What is an invoice?",
+        options: ["A shopping bag", "A company slogan", "A product warranty", "A document listing goods or services supplied and the amount due"], correct: 3 },
+      { text: "Which of these is an example of e-commerce?",
+        options: ["Buying a book through a website", "Making a paper craft", "Buying vegetables at a street stall", "Attending a lecture"], correct: 0 },
+      { text: "What is a business customer commonly called?",
+        options: ["Client", "Passenger", "Referee", "Spectator"], correct: 0 },
+      { text: "Which department commonly handles product promotion?",
+        options: ["Marketing", "Transport", "Maintenance", "Security"], correct: 0 },
+      { text: "What does a shop's opening hours tell customers?",
+        options: ["When the shop operates", "The company's tax rate", "Who owns the building", "How products are made"], correct: 0 }
+    ],
+    props: (g) => addFurnitureSet3(g)
+  },
+  {
+    floor: "2ND FLOOR",
+    wallColor: 0x1c1a1e, floorColor: 0x2c2a2e, fogColor: 0x0a0a0d,
+    questionPool: [
+      { text: "Which of these is a common payment method in India?",
+        options: ["Passport", "UPI", "Voter ID", "Driving test"], correct: 1 },
+      { text: "What is a product?",
+        options: ["A delivery route", "A staff meeting", "An item offered for sale", "A company holiday"], correct: 2 },
+      { text: "Which business activity moves goods from seller to buyer?",
+        options: ["Auditing", "Recruitment", "Decoration", "Distribution"], correct: 3 },
+      { text: "What is customer service mainly concerned with?",
+        options: ["Making government rules", "Constructing bridges", "Designing roads", "Helping customers"], correct: 3 },
+      { text: "Which of these is a common business location?",
+        options: ["Shop", "Playground only", "Bus stop only", "Museum gallery only"], correct: 0 },
+      { text: "What does a discount mean?",
+        options: ["A delivery delay", "An increase in package size only", "A reduction in the usual price", "A product recall"], correct: 2 }
+    ],
+    props: (g) => addFurnitureSet4(g)
+  },
+  {
+    floor: "1ST FLOOR",
+    wallColor: 0x110d0c, floorColor: 0x201613, fogColor: 0x050403,
+    questionPool: [
+      { text: "Which of the following is one of the traditional 4Ps of marketing?",
+        options: ["Payroll", "Patent", "Product", "Packaging tax"], correct: 2 },
+      { text: "The process of identifying customer needs and satisfying them is central to:",
+        options: ["Weather forecasting", "Road construction", "Marketing", "Mining"], correct: 2 },
+      { text: "A short phrase used to make a brand memorable is called a:",
+        options: ["Balance sheet", "Delivery note", "Slogan", "Purchase order"], correct: 2 },
+      { text: "Which promotional method uses television, radio or newspapers?",
+        options: ["Procurement", "Advertising", "Recruitment", "Warehousing"], correct: 1 },
+      { text: "A target market refers to:",
+        options: ["Every company in a country", "Only a company's employees", "A product's storage room", "The specific group of customers a business aims to serve"], correct: 3 },
+      { text: "What is market research used for?",
+        options: ["Issuing passports", "Repairing factory machines", "Understanding customers and market conditions", "Preparing school timetables"], correct: 2 }
+    ],
+    props: (g) => addFurnitureSet5(g)
+  }
+];
+
+/* ---------------- LEVEL 2 DATA (concept unchanged) ---------------- */
+const LEVEL2_ROUNDS = [
+  {
+    name: "FOREST — OUTER PATH",
+    groundColor: 0x3b6330, fogColor: 0x6f9674,
+    questionPool: [
+      { text: "Which is an example of digital marketing?",
+        options: ["Packing goods in cartons", "Promoting a product through social media", "Painting a shop wall", "Counting warehouse shelves"], correct: 1 },
+      { text: "A start-up is generally:",
+        options: ["A type of shopping receipt", "A newly established business", "A government court", "A business that has permanently closed"], correct: 1 },
+      { text: "What is a franchise?",
+        options: ["A customer complaint form", "A free sample given to every buyer", "A business arrangement allowing use of an established brand and business model", "A type of delivery truck"], correct: 2 },
+      { text: "Which term describes the value customers associate with a brand?",
+        options: ["Shelf life", "Gross weight", "Lead time", "Brand equity"], correct: 3 },
+      { text: "A business plan usually describes:",
+        options: ["The weather forecast", "Goals, strategies and how the business will operate", "Only the owner's favourite colour", "Only staff birthdays"], correct: 1 },
+      { text: "What is a unique selling proposition (USP)?",
+        options: ["A warehouse address", "A compulsory tax number", "A feature or benefit that makes an offering stand out", "A delivery receipt"], correct: 2 }
+    ],
+    props: (g) => addForestSet1(g)
+  },
+  {
+    name: "FOREST — WHISPERING GROVE",
+    groundColor: 0x365c2c, fogColor: 0x6a916e,
+    questionPool: [
+      { text: "Which pricing approach sets a low initial price to attract customers quickly?",
+        options: ["Prestige pricing", "Penetration pricing", "Auction pricing", "Skimming pricing"], correct: 1 },
+      { text: "Influencer marketing mainly uses:",
+        options: ["People with an audience who can affect buying decisions", "Only customs officers", "Only factory supervisors", "Only delivery drivers"], correct: 0 },
+      { text: "What is a customer loyalty programme designed to do?",
+        options: ["Encourage repeat purchases", "Stop product promotion", "Prevent customers from asking questions", "Replace product quality"], correct: 0 },
+      { text: "A logo, colour scheme and typography are parts of a brand's:",
+        options: ["Payment gateway", "Supply route", "Legal address", "Visual identity"], correct: 3 },
+      { text: "Which of these is a common source of start-up funding?",
+        options: ["A shop signboard", "A customer review", "A product barcode", "Personal savings"], correct: 3 },
+      { text: "What is a business pitch?",
+        options: ["A short presentation of a business idea", "A customer refund", "A delivery schedule", "A product's expiry date"], correct: 0 }
+    ],
+    props: (g) => addForestSet2(g)
+  },
+  {
+    name: "FOREST — MOSSY HOLLOW",
+    groundColor: 0x33592a, fogColor: 0x638a68,
+    questionPool: [
+      { text: "Which metric measures the percentage of website visitors who complete a desired action?",
+        options: ["Shelf capacity", "Delivery distance", "Conversion rate", "Employee turnover"], correct: 2 },
+      { text: "What does B2C stand for?",
+        options: ["Brand-to-Company", "Buyer-to-Courier", "Business-to-Customs", "Business-to-Consumer"], correct: 3 },
+      { text: "Which activity is most closely associated with public relations?",
+        options: ["Manufacturing raw materials", "Issuing product barcodes", "Managing an organisation's public image and relationships", "Loading delivery vans"], correct: 2 },
+      { text: "What is a product launch?",
+        options: ["The introduction of a product to the market", "The closure of a warehouse", "The annual staff leave period", "The cancellation of a company name"], correct: 0 },
+      { text: "Which is an example of a customer feedback channel?",
+        options: ["Shipping container", "Factory chimney", "Online review", "Company parking space"], correct: 2 },
+      { text: "What is the main purpose of packaging in marketing?",
+        options: ["Register a trademark automatically", "Protect and present the product", "Set government policy", "Replace customer service"], correct: 1 }
+    ],
+    props: (g) => addForestSet3(g)
+  },
+  {
+    name: "FOREST — SHADOWED THICKET",
+    groundColor: 0x305428, fogColor: 0x5d8262,
+    questionPool: [
+      { text: "Which company owns the brand Google?",
+        options: ["Microsoft", "Meta", "Alphabet", "Sony"], correct: 2 },
+      { text: "Which Indian business group was founded by Jamsetji Tata?",
+        options: ["Mahindra Group", "Tata Group", "Aditya Birla Group", "Godrej Group"], correct: 1 },
+      { text: "Which company is widely associated with the iPhone?",
+        options: ["Apple", "Dell", "Samsung", "Nokia"], correct: 0 },
+      { text: "Who is widely known as the founder of Amazon?",
+        options: ["Steve Jobs", "Larry Page", "Jeff Bezos", "Bill Gates"], correct: 2 },
+      { text: "Which Indian company operates the fashion platform Myntra?",
+        options: ["Infosys", "Tata Motors", "HCL", "Flipkart Group"], correct: 3 },
+      { text: "Which brand is known for the slogan 'Just Do It'?",
+        options: ["Nike", "Reebok", "Puma", "Adidas"], correct: 0 }
+    ],
+    props: (g) => addForestSet4(g)
+  },
+  {
+     name: "FOREST — ANCIENT CLEARING",
+    groundColor: 0x355c2e, fogColor: 0x668d6c,
+    questionPool: [
+      { text: "Which company makes the PlayStation console?",
+        options: ["Sony", "Microsoft", "Nintendo", "Panasonic"], correct: 0 },
+      { text: "Which Indian company is strongly associated with the brand Amul?",
+        options: ["ITC Limited", "Maruti Suzuki", "Hindustan Unilever", "Gujarat Cooperative Milk Marketing Federation"], correct: 3 },
+      { text: "Which company owns Instagram?",
+        options: ["ByteDance", "Amazon", "Alphabet", "Meta"], correct: 3 },
+      { text: "Which Indian IT company was co-founded by N. R. Narayana Murthy?",
+        options: ["Wipro", "Tech Mahindra", "Infosys", "HCL Technologies"], correct: 2 },
+      { text: "Which company is associated with the brand Dove?",
+        options: ["Unilever", "Nestlé", "Procter & Gamble", "Colgate-Palmolive"], correct: 0 },
+      { text: "Which entrepreneur is associated with the Virgin Group?",
+        options: ["Richard Branson", "Ratan Tata", "Mukesh Ambani", "Warren Buffett"], correct: 0 }
+    ],
+    props: (g) => addForestSet5(g)
+  }
+];
+
+/* ---------------- LEVEL 3 DATA — two-clue "missing program" puzzle ----------------
+   Each round: an incomplete program with a blank ("___"), two clue props
+   (only one correctly completes it), and a program-terminal panel where the
+   player picks a clue. The correct clue produces the OUTPUT used to answer
+   the round's question. No answer/output is shown anywhere before solving. */
+
+/* Shared Level 3 question pool — medium-level aptitude/maths questions.
+   Every round below points at this SAME pool. Each round randomly draws
+   3 different questions from it (see pickLevel3Questions) and the player
+   must answer all 3 correctly, one after another, to clear the round. */
+const LEVEL3_QUESTION_POOL = [
+     { text: "Which company owns the fashion brand Zara?",
+        options: ["Kering", "LVMH", "Inditex", "Fast Retailing"], correct: 2 },
+      { text: "Which Indian company launched the telecom brand Jio?",
+        options: ["Adani Enterprises", "Tata Sons", "Bharti Enterprises", "Reliance Industries"], correct: 3 },
+      { text: "Which company is known for the Windows operating system?",
+        options: ["Microsoft", "IBM", "Oracle", "Apple"], correct: 0 },
+      { text: "Which company owns the brand LEGO?",
+        options: ["Mattel", "The LEGO Group", "Hasbro", "Bandai"], correct: 1 },
+      { text: "Which Indian automobile company makes the Thar?",
+        options: ["Maruti Suzuki", "Mahindra & Mahindra", "Ashok Leyland", "Tata Motors"], correct: 1 },
+      { text: "Which company is associated with the coffee chain Starbucks?",
+        options: ["Starbucks Corporation", "JAB Holding only", "Restaurant Brands International", "Yum! Brands"], correct: 0 },
+      { text: "Which business leader is associated with Berkshire Hathaway?",
+        options: ["Warren Buffett", "Elon Musk", "Jack Ma", "Tim Cook"], correct: 0 },
+      { text: "Which company owns YouTube?",
+        options: ["Netflix", "Amazon", "Google (Alphabet)", "Meta"], correct: 2 },
+      { text: "Which Indian company is associated with the brand Fevicol?",
+        options: ["Asian Paints", "Pidilite Industries", "Dabur", "Bajaj"], correct: 1 },
+      { text: "Which company manufactures the Galaxy smartphone series?",
+        options: ["Sony", "Samsung", "OnePlus", "Motorola"], correct: 1 },
+      { text: "Which global sportswear company was founded by Adolf Dassler?",
+        options: ["Nike", "Puma", "Adidas", "Under Armour"], correct: 2 },
+      { text: "Which Indian e-commerce company was founded by Sachin Bansal and Binny Bansal?",
+        options: ["Snapdeal", "Flipkart", "Meesho", "Paytm"], correct: 1 },
+      { text: "In international trade, what does an importer do?",
+        options: ["Manufactures currency", "Only sells within one street", "Sends goods abroad", "Brings goods or services into a country from abroad"], correct: 3 },
+      { text: "What does an exporter do?",
+        options: ["Buys only from local retailers", "Issues consumer court orders", "Sells or sends goods or services to another country", "Inspects employee attendance"], correct: 2 },
+      { text: "Which organisation administers the Goods and Services Tax system in India through its portal?",
+        options: ["Goods and Services Tax Network (GSTN)", "Election Commission of India", "NITI Aayog", "Reserve Bank of India"], correct: 0 },
+      { text: "What is a bill of lading primarily used for?",
+        options: ["A consumer warranty card", "A document acknowledging receipt of cargo for shipment", "A staff appointment letter", "A brand registration certificate"], correct: 1 },
+      { text: "Which Incoterm places the greatest delivery responsibility on the seller among these options?",
+        options: ["DDP (Delivered Duty Paid)", "FCA (Free Carrier)", "FAS (Free Alongside Ship)", "EXW (Ex Works)"], correct: 0 },
+      { text: "What does a customs duty generally relate to?",
+        options: ["A tax on goods crossing a country's customs border", "A shop's electricity bill", "A fee for registering a domain name", "A charge for social media advertising"], correct: 0 },
+      { text: "Which body in India is responsible for protecting consumer rights and addressing consumer disputes through the statutory framework?",
+        options: ["Consumer Commissions", "IRDAI only", "SEBI only", "FSSAI only"], correct: 0 },
+      { text: "What does the term 'last-mile delivery' mean?",
+        options: ["Transport from a mine to a port only", "The first stage of factory production", "The return of an expired trademark", "The final stage of delivering a product to the customer"], correct: 3 },
+      { text: "In e-commerce, what is a payment gateway?",
+        options: ["A service that securely processes online payments", "A product photography studio", "A customer loyalty card", "A warehouse sorting machine"], correct: 0 },
+      { text: "What is a chargeback?",
+        options: ["A customs inspection", "A reversal of a card payment initiated through the card issuer process", "A discount offered at checkout", "A product's manufacturing date"], correct: 1 },
+      { text: "What does B2B e-commerce refer to?",
+        options: ["Government elections online", "Online transactions between businesses", "A business selling only to its employees", "Online transactions only between friends"], correct: 1 },
+      { text: "Which document commonly states the country where an exported product was made?",
+        options: ["Packing list", "Warranty booklet", "Certificate of Origin", "Delivery challan"], correct: 2 },
+      { text: "What is a bill of entry used for in India?",
+        options: ["A customs document filed for imported goods", "A receipt for domestic restaurant dining", "A brand advertising plan", "A staff identity card"], correct: 0 },
+      { text: "Which Indian regulator oversees securities markets and investor protection?",
+        options: ["SEBI", "TRAI", "FSSAI", "BIS"], correct: 0 },
+      { text: "What is the main role of the Bureau of Indian Standards (BIS)?",
+        options: ["Setting school examination dates", "Developing and maintaining standards and conformity assessment", "Managing all Indian ports", "Operating online marketplaces"], correct: 1 },
+      { text: "Which mark is commonly associated with quality certification for many industrial products in India?",
+        options: ["FPO mark", "AGMARK", "Hallmark", "ISI mark"], correct: 3 },
+      { text: "Which mark is used in India to certify the purity of gold and silver jewellery?",
+        options: ["ISI mark", "BIS Hallmark", "Ecomark", "FSSAI logo"], correct: 1 },
+      { text: "What does a product recall involve?",
+        options: ["Increasing a product's price", "Changing a retailer's opening hours", "Launching a new advertising slogan", "Removing a product from sale or use due to safety or other serious issues"], correct: 3 }
+];
+
+const LEVEL3_ROUNDS = [
+  {
+    name: "BUS — FRONT SECTION",
+    wallColor: 0x9aa1a8, floorColor: 0x24344a, fogColor: 0xc7dcec,
+    panelPos: { x: -2, z: -6 },
+    clueAPos: { x: 4, z: -2 },
+    clueBPos: { x: -6, z: 3 },
+    puzzle: {
+      label: "ADDITION PROGRAM",
+      program: "int total = 12 ___ 37 - 13= 36;\nprint(total);",
+      clueA: "+", clueB: "-",
+      correctClue: "A",
+
+    },
+    questionPool: LEVEL3_QUESTION_POOL,
+    props: (g) => addAirplaneSet1(g)
+  },
+  {
+    name: "BUS — MID SECTION",
+    wallColor: 0x929aa2, floorColor: 0x2a3a52, fogColor: 0xc3d9ea,
+    panelPos: { x: 3, z: 2 },
+    clueAPos: { x: -4, z: -4 },
+    clueBPos: { x: 6, z: -1 },
+    puzzle: {
+      label: "SUBTRACTION PROGRAM",
+      program: "int total = 40 + 29__ 45 = 24;\nprint(total);",
+      clueA: "+", clueB: "-",
+      correctClue: "B",
+    },
+    questionPool: LEVEL3_QUESTION_POOL,
+    props: (g) => addAirplaneSet2(g)
+  },
+  {
+    name: "BUS — PASSENGER AREA",
+    wallColor: 0x9aa1a8, floorColor: 0x263a4e, fogColor: 0xc7dcec,
+    panelPos: { x: -3, z: 5 },
+    clueAPos: { x: 5, z: 1 },
+    clueBPos: { x: -1, z: -5 },
+    puzzle: {
+      label: "MULTIPLICATION PROGRAM",
+      program: "int total = 6 __ 7 + 256 = 298 ;\nprint(total);",
+      clueA: "+", clueB: "*",
+      correctClue: "B",
+    },
+    questionPool: LEVEL3_QUESTION_POOL,
+    props: (g) => addAirplaneSet3(g)
+  },
+  {
+    name: "BUS — REAR SECTION",
+    wallColor: 0x8f97a0, floorColor: 0x223350, fogColor: 0xbfd6e8,
+    panelPos: { x: 2, z: -3 },
+    clueAPos: { x: -5, z: 2 },
+    clueBPos: { x: 4, z: 5 },
+    puzzle: {
+      label: "SEQUENCE PROGRAM",
+      program: "int step = 5;\nint code = 20 / 5___26 = 104   ;\nprint(code);",
+      clueA: "+", clueB: "*",
+      correctClue: "B",
+    },
+    questionPool: LEVEL3_QUESTION_POOL,
+    props: (g) => addAirplaneSet4(g)
+  },
+  {
+    name: "BUS — DRIVER DOOR",
+    wallColor: 0x8a939c, floorColor: 0x1f3050, fogColor: 0xbdd4e6,
+    panelPos: { x: 0, z: 4 },
+    clueAPos: { x: -4, z: -1 },
+    clueBPos: { x: 5, z: -4 },
+    puzzle: {
+      label: "DIVISION PROGRAM",
+      program: "int total = 90 + 4 ___2 = 92 ;\nprint(total);",
+      clueA: "/", clueB: "-",
+      correctClue: "B",
+    },
+    questionPool: LEVEL3_QUESTION_POOL,
+    props: (g) => addAirplaneSet5(g)
+  }
+];
+
+/* ---------------- LEVEL 4 DATA — OLD WOODEN PIRATE SHIP ---------------- */
+const LEVEL4_ROUNDS = [
+  {
+    name: "SHIP — CARGO HOLD",
+    wallColor: 0x5b3e28, floorColor: 0x6b4a2e, fogColor: 0x2c3e4c,
+    questionPool: [
+      { text: "What is reverse logistics?",
+        options: ["Sending products only from factory to shop", "Promoting a product through influencers", "Moving goods from customers back through the supply chain", "Importing raw materials only"], correct: 2 },
+      { text: "What does a certificate of origin help establish?",
+        options: ["The delivery person's identity", "The product's social media reach", "The country of origin of goods", "The retail price of goods"], correct: 2 },
+      { text: "Which term describes selling products through multiple channels such as stores, websites and apps in a connected way?",
+        options: ["Single sourcing", "Direct taxation", "Omnichannel retailing", "Product outsourcing"], correct: 2 },
+      { text: "What is a marketplace model in e-commerce?",
+        options: ["A warehouse with no sales function", "A website selling only one company's own products", "A government customs office", "A platform connecting multiple third-party sellers with buyers"], correct: 3 },
+      { text: "Which international organisation provides a forum for negotiating rules of global trade?",
+        options: ["World Health Organization (WHO)", "UNICEF", "World Trade Organization (WTO)", "International Olympic Committee (IOC)"], correct: 2 },
+      { text: "What is the purpose of a trademark?",
+        options: ["To approve every import shipment", "To distinguish the goods or services of one business from those of others", "To guarantee a product never fails", "To certify a company's annual profit"], correct: 1 }
+    ],
+    props: (g) => addShipSet1(g)
+  },
+  {
+    name: "SHIP — ENGINE ROOM",
+    wallColor: 0x543924, floorColor: 0x63452a, fogColor: 0x273947,
+    questionPool: [
+      { text: "Under the WTO's most-favoured-nation principle, a member generally must:",
+        options: ["Extend a trade advantage given to one member to all WTO members, subject to exceptions", "Allow only bilateral trade", "Apply the highest tariff to every member", "Ban all imports from developing countries"], correct: 0 },
+      { text: "Which Incoterm means the seller makes the goods available at its premises, with the buyer bearing most onward costs and risks?",
+        options: ["DDP (Delivered Duty Paid)", "EXW (Ex Works)", "CIF (Cost, Insurance and Freight)", "CPT (Carriage Paid To)"], correct: 1 },
+      { text: "In international shipping, what does a 'demurrage' charge generally refer to?",
+        options: ["A tax on company profits", "A charge for cargo or containers remaining beyond the allowed free time", "A discount for bulk purchasing", "A fee for registering a trademark"], correct: 1 },
+      { text: "Which intellectual property right primarily protects the ornamental or aesthetic appearance of a product?",
+        options: ["Geographical indication", "Industrial design right", "Copyright in a novel", "Patent"], correct: 1 },
+      { text: "A geographical indication (GI) primarily identifies goods as originating from:",
+        options: ["A company that owns a delivery fleet", "A product sold only online", "A specific place where a quality, reputation or characteristic is linked to that origin", "Any factory chosen by a retailer"], correct: 2 },
+      { text: "What is the principal purpose of a letter of credit in international trade?",
+        options: ["A bank's undertaking to pay the seller if specified documentary conditions are met", "A document transferring a trademark", "A guarantee that exchange rates will never change", "A customs duty exemption for every shipment"], correct: 0 }
+    ],
+    props: (g) => addShipSet2(g)
+  },
+  {
+    name: "SHIP — CREW QUARTERS",
+    wallColor: 0x61422b, floorColor: 0x704e32, fogColor: 0x314554,
+    questionPool: [
+      { text: "Which payment method generally gives an exporter the strongest payment security among these options, when correctly structured?",
+        options: ["Consignment", "Documents against acceptance", "Open account", "Confirmed irrevocable letter of credit"], correct: 3 },
+      { text: "What is transfer pricing in a multinational group?",
+        options: ["Pricing products only for online sales", "Pricing of transactions between related entities in different tax jurisdictions or within a group", "Fixing exchange rates for customers", "Setting the retail price of a product in every shop"], correct: 1 },
+      { text: "The arm's length principle in transfer pricing requires related-party transactions to be priced:",
+        options: ["Only at the parent's original purchase cost", "At the highest possible market price", "At zero value in all cases", "As if the parties were independent enterprises under comparable conditions"], correct: 3 },
+      { text: "Which strategy involves a company entering a new product market with a product that is also new to the company?",
+        options: ["Market development", "Diversification", "Market penetration", "Product development"], correct: 1 },
+      { text: "In the Ansoff Matrix, selling existing products to existing markets is called:",
+        options: ["Market penetration", "Product development", "Market development", "Diversification"], correct: 0 },
+      { text: "What is a hostile takeover?",
+        options: ["An acquisition attempt opposed by the target company's management", "A routine supplier contract renewal", "A merger approved unanimously by both boards", "A voluntary employee share purchase"], correct: 0 }
+    ],
+    props: (g) => addShipSet3(g)
+  },
+  {
+    name: "SHIP — LOWER DECK",
+    wallColor: 0x523722, floorColor: 0x5e4128, fogColor: 0x263745,
+    questionPool: [
+      { text: "In a franchise agreement, what is a royalty commonly paid for?",
+        options: ["A customs inspection certificate", "Ongoing use of the franchisor's brand and business system", "A one-time consumer refund", "A government import licence"], correct: 1 },
+      { text: "What is the key purpose of a non-disclosure agreement (NDA) in business negotiations?",
+        options: ["To transfer ownership of all company shares", "To register a new company automatically", "To impose confidentiality obligations on parties receiving protected information", "To guarantee a supplier's delivery date"], correct: 2 },
+      { text: "Which framework is commonly used to analyse competitive forces within an industry?",
+        options: ["Ansoff Matrix", "SMART goals", "PDCA cycle", "Porter's Five Forces"], correct: 3 },
+      { text: "In Porter's Five Forces, which force concerns the risk that customers may switch to alternative solutions that satisfy the same need?",
+        options: ["Rivalry among existing competitors", "Threat of substitutes", "Threat of new entrants", "Supplier bargaining power"], correct: 1 },
+      { text: "What does 'just-in-time' inventory management aim to do?",
+        options: ["Keep the largest possible stock at all times", "Store every product indefinitely", "Eliminate supplier relationships", "Receive materials close to when they are needed in production or sales"], correct: 3 },
+      { text: "What is the bullwhip effect in supply chains?",
+        options: ["A method of branding livestock products", "Small changes in consumer demand causing increasingly large fluctuations in upstream orders", "A legal penalty for late delivery", "A permanent reduction in shipping distance"], correct: 1 }
+    ],
+    props: (g) => addShipSet4(g)
+  },
+  {
+    name: "SHIP — BRIDGE ACCESS",
+    wallColor: 0x4f3622, floorColor: 0x5c3f27, fogColor: 0x243442,
+    questionPool: [
+      { text: "Which international standard is specifically associated with quality management systems?",
+        options: ["ISO 14001", "ISO 22000", "ISO 27001", "ISO 9001"], correct: 3 },
+      { text: "Which international standard is associated with environmental management systems?",
+        options: ["ISO 45001", "ISO 9001", "ISO 14001", "ISO 22301"], correct: 2 },
+      { text: "What is a cross-border data transfer compliance issue most directly concerned with?",
+        options: ["The physical transfer of shipping containers", "Currency conversion at airport counters", "Changing a product's country-of-origin label", "Rules governing movement of personal or business data between jurisdictions"], correct: 3 },
+      { text: "What does the term 'greenwashing' mean in business?",
+        options: ["Making misleading claims about the environmental benefits of a product or company", "Reducing energy use in a factory", "Publishing a verified sustainability report", "Using recyclable packaging with verified claims"], correct: 0 },
+      { text: "Which type of merger combines businesses operating at different stages of the same supply chain?",
+        options: ["Conglomerate merger", "Vertical merger", "Reverse merger", "Horizontal merger"], correct: 1 },
+      { text: "Which type of merger combines companies that operate in the same industry and at the same stage of production?",
+        options: ["Conglomerate merger", "Reverse merger", "Vertical merger", "Horizontal merger"], correct: 3 }
+    ],
+    props: (g) => addShipSet5(g)
+  }
+];
+
+const LEVELS = {
+  1: { rounds: LEVEL1_ROUNDS, envBuilder: buildHouseRoom },
+  2: { rounds: LEVEL2_ROUNDS, envBuilder: buildForestRoom },
+  3: { rounds: LEVEL3_ROUNDS, envBuilder: buildAirplaneRoom },
+  4: { rounds: LEVEL4_ROUNDS, envBuilder: buildShipRoom },
+};
+
+/* Fixed door slots (same 4 spots every round); which one is REAL is randomized per round */
+const DOOR_SLOTS = [
+  {x: 15,  z: -14},
+  {x: -15, z: -14},
+  {x: 15,  z: 14},
+  {x: -15, z: 14},
+];
+
+/* ---------------- STATE ---------------- */
+let scene, camera, renderer, clock;
+let worldGroup, sceneryGroup;
+let player, playerYaw = Math.PI;
+let limbs = null;
+let keys = {};
+let currentLevel = 1;
+let currentRound = 0;
+let wrongCount = 0; // TOTAL wrong answers across the entire game (5 max total, never resets between levels)
+let levelWrongCount = 0; // wrong answers in the CURRENT level (for per-level summary)
+let correctCount = 0; // correct answers in the CURRENT level
+
+/* MARKS — 2 marks per correctly completed round, 20 rounds total = 40 max.
+   Persists across the WHOLE game (never resets on level skip/level restart,
+   only on a full new game via restartWholeGame). Awarded only on a correct
+   answer; never reduced for a wrong answer. */
+let totalMarks = 0;
+let levelStartTime = null; // Date.now() when the current level's round 1 began
+let levelStats = { 1:{correct:0,wrong:0,time:0}, 2:{correct:0,wrong:0,time:0}, 3:{correct:0,wrong:0,time:0}, 4:{correct:0,wrong:0,time:0} }; // saved results per level
+let pendingNextLevel = 2;
+let phase = "explore"; // explore | question | puzzle | clue | stair | opening | success | fail | victory | terminated
+let doors = [];
+let stairMesh = null;
+let stairMode = 'simple'; // 'climb' (Level 1 & 2 — must reach the top) | 'simple' (Level 3 & 4 — unchanged)
+let flickerLight = null;
+let ghostBits = [];
+let confettiBits = [];
+
+/* Level 3 puzzle state */
+let puzzleSolved = false;
+let collectedCode = null;
+let puzzlePanel = null;
+let clueSlots = [];
+let cluesInspected = { A:false, B:false };
+
+/* Level 3 quiz state — each round asks 3 DIFFERENT questions in a row
+   (drawn randomly from LEVEL3_QUESTION_POOL), one after another, and all
+   3 must be answered correctly to clear the round. Level 1, 2 and 4 are
+   untouched and keep asking a single question per round as before. */
+let level3Queue = [];
+let level3Index = 0;
+
+/* Pick 3 different questions at random from the Level 3 pool for one round.
+   Prefers questions not yet used this session so different rounds (and
+   different players, since selection is random) get varied questions,
+   but never repeats a question within the same round. */
+function pickLevel3Questions(pool){
+  let available = pool.filter(q => !usedQuestionTexts.has(q.text));
+  if(available.length < 3) available = pool.slice();
+  const shuffled = available.slice();
+  for(let i = shuffled.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled.slice(0, 3);
+}
+
+let camDist = 6.8, camHeight = 3.3;
+let isMoving = false;
+
+/* Feature 6 — unique-question safeguard */
+let usedQuestionTexts = new Set();
+
+/* The question actually shown for the currently-loaded round, chosen randomly
+   from that round's questionPool so simultaneous players (separate browser
+   instances) can see different wording/answers, while a single player's own
+   20-round run still never repeats a question (see pickQuestionForRound). */
+let activeQuestion = null;
+
+function pickQuestionForRound(cfg){
+  const pool = cfg.questionPool;
+  let choice = pool[Math.floor(Math.random()*pool.length)];
+  let attempts = 0;
+  while(usedQuestionTexts.has(choice.text) && attempts < pool.length){
+    choice = pool[Math.floor(Math.random()*pool.length)];
+    attempts++;
+  }
+  return choice;
+}
+
+/* Feature 7 — timer */
+const TIME_LIMIT_SECONDS = 20 * 60; // 20 minutes
+let gameStartTime = null;
+let gameEndTime = null;
+let timerInterval = null;
+
+/* Feature 5 — tab-switch termination */
+let gameTerminated = false;
+
+/* Lightweight event log (stands in for a backend/admin log — none exists in this project) */
+let gameEventLog = [];
+function logGameEvent(type, details){
+  const entry = { type, details, timestamp: new Date().toISOString() };
+  gameEventLog.push(entry);
+  console.log('[GameEvent]', entry);
+}
+
+/* ---------------- INIT ---------------- */
+function init(){
+  scene = new THREE.Scene();
+  clock = new THREE.Clock();
+
+  camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 220);
+
+  renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gameCanvas'), antialias:true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  worldGroup = new THREE.Group();
+  sceneryGroup = new THREE.Group();
+  sceneryGroup.visible = false;
+  scene.add(worldGroup, sceneryGroup);
+
+  buildPlayer();
+  loadRound(1, 0);
+
+  window.addEventListener('resize', onResize);
+  window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; handleInteractKey(e); });
+  window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+  document.getElementById('endBtn').addEventListener('click', onEndBtn);
+  document.getElementById('insertABtn').addEventListener('click', () => onInsertClue('A'));
+  document.getElementById('insertBBtn').addEventListener('click', () => onInsertClue('B'));
+  document.getElementById('clueOkBtn').addEventListener('click', onClueOk);
+
+  /* Feature 5: tab switch / window focus loss ends the session immediately */
+  document.addEventListener('visibilitychange', () => { if(document.hidden) onTabViolation(); });
+  window.addEventListener('blur', onTabViolation);
+
+  document.getElementById('loadTip').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('controls').classList.remove('hidden');
+
+  startTimer();
+  logGameEvent('GAME_STARTED', { level: 1, round: 1 });
+
+  animate();
+}
+
+/* ---------------- HUMAN PLAYER (unchanged) ---------------- */
+function buildPlayer(){
+  player = new THREE.Group();
+
+  const skin  = new THREE.MeshStandardMaterial({ color:0xd8ab7e, roughness:.7 });
+  const shirt = new THREE.MeshStandardMaterial({ color:0x3d5a63, roughness:.8 });
+  const pants = new THREE.MeshStandardMaterial({ color:0x2a2a33, roughness:.8 });
+  const hairMat = new THREE.MeshStandardMaterial({ color:0x241a12, roughness:.9 });
+  const bootMat = new THREE.MeshStandardMaterial({ color:0x171310, roughness:.9 });
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22,16,16), skin);
+  head.position.y = 1.62;
+  head.castShadow = true;
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.226,16,12,0,Math.PI*2,0,Math.PI*0.55), hairMat);
+  hair.position.y = 1.67;
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46,0.56,0.26), shirt);
+  torso.position.y = 1.24;
+  torso.castShadow = true;
+  const hips = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.2,0.24), pants);
+  hips.position.y = 0.85;
+  hips.castShadow = true;
+
+  function makeLimb(mat, len, radius, bootColorMat){
+    const pivot = new THREE.Group();
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius*0.85, len, 8), mat);
+    mesh.position.y = -len/2;
+    mesh.castShadow = true;
+    pivot.add(mesh);
+    if(bootColorMat){
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(radius*2.4, 0.12, radius*3), bootColorMat);
+      boot.position.y = -len - 0.02;
+      pivot.add(boot);
+    }
+    return pivot;
+  }
+
+  const leftArm  = makeLimb(shirt, 0.55, 0.065);
+  leftArm.position.set(-0.29, 1.48, 0);
+  const rightArm = makeLimb(shirt, 0.55, 0.065);
+  rightArm.position.set(0.29, 1.48, 0);
+
+  const leftLeg  = makeLimb(pants, 0.78, 0.09, bootMat);
+  leftLeg.position.set(-0.13, 0.75, 0);
+  const rightLeg = makeLimb(pants, 0.78, 0.09, bootMat);
+  rightLeg.position.set(0.13, 0.75, 0);
+
+  const lantern = new THREE.Mesh(
+    new THREE.SphereGeometry(0.09,10,10),
+    new THREE.MeshStandardMaterial({ color:0xffcf7a, emissive:0xffb347, emissiveIntensity:1.4 })
+  );
+  lantern.position.set(0, -0.62, 0.05);
+  rightArm.add(lantern);
+  const lanternLight = new THREE.PointLight(0xffb347, 2.0, 10, 2);
+  lanternLight.position.set(0.29, 0.86, 0.05);
+  player.add(lanternLight);
+
+  player.add(head, hair, torso, hips, leftArm, rightArm, leftLeg, rightLeg);
+  player.position.set(0, 0, 9);
+  worldGroup.add(player);
+
+  limbs = { leftArm, rightArm, leftLeg, rightLeg };
+}
+
+/* ---------------- SHARED HELPERS ---------------- */
+function clearGroup(g){
+  while(g.children.length){
+    const c = g.children.pop();
+    if(c.geometry) c.geometry.dispose();
+    if(c.material) { if(Array.isArray(c.material)) c.material.forEach(m=>m.dispose()); else c.material.dispose(); }
+  }
+}
+function dist2D(a,b){
+  const dx=a.x-b.x, dz=a.z-b.z;
+  return Math.sqrt(dx*dx+dz*dz);
+}
+function boxProp(room, color, w,h,d, x,y,z, ry=0){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshStandardMaterial({color, roughness:.85}));
+  m.position.set(x,y,z); m.rotation.y = ry;
+  m.castShadow = true; m.receiveShadow = true;
+  room.add(m);
+  return m;
+}
+
+/* ==================================================================
+   LEVEL 1 ENVIRONMENT — GHOST HOUSE (slight brightness correction only)
+================================================================== */
+function buildHouseRoom(cfg){
+  if(worldGroup.roomParts) worldGroup.remove(worldGroup.roomParts);
+  const room = new THREE.Group();
+  worldGroup.roomParts = room;
+  worldGroup.add(room);
+
+  scene.fog = new THREE.FogExp2(cfg.fogColor, 0.025);
+  scene.background = new THREE.Color(cfg.fogColor);
+
+  const amb = new THREE.AmbientLight(0x9a8874, 1.35);
+  const hemi = new THREE.HemisphereLight(0x88786d, 0x241d16, 1.0);
+  room.add(amb, hemi);
+
+  const moonShaft = new THREE.DirectionalLight(0xc8daf0, 0.8);
+  moonShaft.position.set(-10,18,-6);
+  room.add(moonShaft);
+
+  flickerLight = new THREE.PointLight(0xffb857, 2.1, 40, 2);
+  flickerLight.position.set(0, 5, 2);
+  flickerLight.castShadow = true;
+  room.add(flickerLight);
+
+  const fillLight = new THREE.PointLight(0xeadbc0, 1.35, 42, 2);
+  fillLight.position.set(-8, 4, -8);
+  room.add(fillLight);
+  const fillLight2 = new THREE.PointLight(0xeadbc0, 1.35, 42, 2);
+  fillLight2.position.set(8, 4, 8);
+  room.add(fillLight2);
+
+  const floorMat = new THREE.MeshStandardMaterial({ color:cfg.floorColor, roughness:.95 });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40,40), floorMat);
+  floor.rotation.x = -Math.PI/2;
+  floor.receiveShadow = true;
+  room.add(floor);
+
+  const plankMat = new THREE.MeshStandardMaterial({ color:0x000000, transparent:true, opacity:0.12 });
+  for(let i=-18;i<=18;i+=2.4){
+    const plank = new THREE.Mesh(new THREE.PlaneGeometry(0.05,40), plankMat);
+    plank.rotation.x = -Math.PI/2;
+    plank.position.set(i,0.01,0);
+    room.add(plank);
+  }
+
+  const wallMat = new THREE.MeshStandardMaterial({ color:cfg.wallColor, roughness:.9 });
+  const wallH = 8, wallLen = 40, wallT = 0.5;
+  const wallDefs = [
+    {pos:[0,wallH/2,-20], rot:0},
+    {pos:[0,wallH/2,20], rot:0},
+    {pos:[-20,wallH/2,0], rot:Math.PI/2},
+    {pos:[20,wallH/2,0], rot:Math.PI/2},
+  ];
+  wallDefs.forEach(w=>{
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(wallLen,wallH,wallT), wallMat);
+    wall.position.set(...w.pos);
+    wall.rotation.y = w.rot;
+    wall.receiveShadow = true;
+    wall.castShadow = true;
+    room.add(wall);
+  });
+
+  addBrokenWindow(room, -6, 4.2, -19.7, 0);
+  addBrokenWindow(room, 9, 4.2, 19.7, Math.PI);
+  addBrokenWindow(room, -19.7, 4.2, 8, Math.PI/2);
+
+  ghostBits = [];
+  const ghostMat = new THREE.MeshStandardMaterial({ color:0xbfe9e0, transparent:true, opacity:0.22, emissive:0xbfe9e0, emissiveIntensity:0.4 });
+  for(let i=0;i<3;i++){
+    const g = new THREE.Mesh(new THREE.SphereGeometry(0.6,12,12), ghostMat.clone());
+    g.position.set((Math.random()-0.5)*24,1.6+Math.random()*2,(Math.random()-0.5)*24);
+    g.userData.baseY = g.position.y;
+    g.userData.phase = Math.random()*Math.PI*2;
+    room.add(g);
+    ghostBits.push(g);
+  }
+
+  cfg.props(room);
+  buildDoors(room);
+  stairMesh = null;
+
+  player.position.set(0,0,9);
+  playerYaw = Math.PI;
+  player.rotation.y = playerYaw;
+}
+
+function addBrokenWindow(room, x,y,z, rotY){
+  const frameMat = new THREE.MeshStandardMaterial({ color:0x1a120b, roughness:.9 });
+  const paneMat = new THREE.MeshStandardMaterial({ color:0x1a2430, transparent:true, opacity:0.35, roughness:.2 });
+  const win = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(2.6,3.2,0.2), frameMat);
+  const pane = new THREE.Mesh(new THREE.BoxGeometry(2.1,2.7,0.05), paneMat);
+  pane.position.z = 0.08;
+  win.add(frame, pane);
+  for(let i=0;i<4;i++){
+    const shard = new THREE.Mesh(new THREE.ConeGeometry(0.12,0.6,3), frameMat);
+    shard.position.set((Math.random()-0.5)*1.6, (Math.random()-0.5)*1.8, 0.1);
+    shard.rotation.z = Math.random()*Math.PI;
+    win.add(shard);
+  }
+  win.position.set(x,y,z);
+  win.rotation.y = rotY;
+  room.add(win);
+}
+
+function addFurnitureSet1(room){
+  boxProp(room, 0x3a2a1c, 2.2,1.0,1.0, -1,0.5,3);
+  boxProp(room, 0x2c1f15, 0.8,1.4,0.8, -1,0.7,5, .3);
+  boxProp(room, 0x241a12, 1.4,2.4,0.6, 5,1.2,0);
+  boxProp(room, 0x1c130c, 3.0,0.15,1.6, -4,0.9,-3);
+}
+function addFurnitureSet2(room){
+  boxProp(room, 0x2a2420, 1.6,0.9,1.6, 2,0.45,4);
+  boxProp(room, 0x1f1a16, 0.6,1.8,0.6, 2,0.9,5.4);
+  boxProp(room, 0x241f1b, 2.6,1.6,0.5, -3,0.8,-2);
+  boxProp(room, 0x171310, 1.0,2.6,1.0, -3,1.3,1);
+}
+function addFurnitureSet3(room){
+  for(let i=0;i<6;i++){
+    boxProp(room, 0x5a3a1e, 0.5,0.1,0.35, -4+i*0.15, 0.9+i*0.11, -3, (Math.random()-0.5)*0.4);
+  }
+  boxProp(room, 0x2c2013, 2.4,0.9,1.2, -4,0.5,-3);
+  boxProp(room, 0x1c1a1a, 1.0,0.8,0.9, 3,0.4,3);
+  boxProp(room, 0x0d0d0d, 0.8,0.6,0.1, 3,0.95,3.4).material.emissive = new THREE.Color(0x113322);
+}
+function addFurnitureSet4(room){
+  boxProp(room, 0x1a1a1c, 1.0,0.8,0.9, -3,0.4,-2);
+  const mon = boxProp(room, 0x0c0c0c, 0.9,0.7,0.15, -3,1.05,-1.55);
+  mon.material.emissive = new THREE.Color(0x1a3a3a);
+  boxProp(room, 0x1a1a1c, 1.0,0.8,0.9, 3,0.4,2);
+  const mon2 = boxProp(room, 0x0c0c0c, 0.9,0.7,0.15, 3,1.05,2.45);
+  mon2.material.emissive = new THREE.Color(0x3a1a1a);
+  for(let i=0;i<4;i++){
+    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,3+Math.random()*2,6), new THREE.MeshStandardMaterial({color:0x111111}));
+    wire.rotation.z = Math.PI/2;
+    wire.position.set(-2+i*1.2, 0.05, -1+Math.random()*3);
+    room.add(wire);
+  }
+}
+function addFurnitureSet5(room){
+  boxProp(room, 0x120d0a, 1.0,1.0,1.0, -2,0.5,-3);
+  boxProp(room, 0x120d0a, 1.0,1.0,1.0, -2,0.5,-1.6, .3);
+  boxProp(room, 0x1a1310, 2.6,0.9,1.2, 2,0.45,2);
+  boxProp(room, 0x0c0906, 0.9,0.5,1.9, 2,1.0,2);
+}
+
+/* ==================================================================
+   LEVEL 2 ENVIRONMENT — REALISTIC FOREST (balanced natural daylight)
+================================================================== */
+function buildForestRoom(cfg){
+  if(worldGroup.roomParts) worldGroup.remove(worldGroup.roomParts);
+  const room = new THREE.Group();
+  worldGroup.roomParts = room;
+  worldGroup.add(room);
+
+  scene.fog = new THREE.FogExp2(cfg.fogColor, 0.015);
+  scene.background = new THREE.Color(cfg.fogColor);
+
+  const amb = new THREE.AmbientLight(0xdce8d5, 0.85);
+  const hemi = new THREE.HemisphereLight(0xcde2f2, 0x35542c, 0.8);
+  room.add(amb, hemi);
+
+  const sunLight = new THREE.DirectionalLight(0xfff5dc, 0.95);
+  sunLight.position.set(-14,26,-8);
+  sunLight.castShadow = true;
+  room.add(sunLight);
+
+  flickerLight = new THREE.PointLight(0xeef5dc, 0.75, 36, 2);
+  flickerLight.position.set(0, 6, 2);
+  room.add(flickerLight);
+
+  const groundMat = new THREE.MeshStandardMaterial({ color:cfg.groundColor, roughness:0.98 });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(46,46), groundMat);
+  ground.rotation.x = -Math.PI/2;
+  ground.receiveShadow = true;
+  room.add(ground);
+
+  /* Natural winding dirt paths leading toward each of the 4 doors */
+  const pathMat = new THREE.MeshStandardMaterial({ color:0x6b573b, roughness:1, transparent:true, opacity:0.82 });
+  DOOR_SLOTS.forEach((slot, idx)=>{
+    const steps = 10;
+    for(let i=1;i<=steps;i++){
+      const t = i/steps;
+      const sway = Math.sin(t * Math.PI * 1.5 + idx) * 0.75;
+      const patch = new THREE.Mesh(new THREE.CircleGeometry(0.85 + Math.random()*0.25, 10), pathMat);
+      patch.rotation.x = -Math.PI/2;
+      patch.position.set(slot.x*t + sway*0.4, 0.015, slot.z*t - sway*0.4);
+      room.add(patch);
+    }
+  });
+
+  /* Subtle central clearing circle */
+  const clearing = new THREE.Mesh(new THREE.CircleGeometry(3.2, 16), new THREE.MeshStandardMaterial({ color:0x5f4e36, roughness:1, transparent:true, opacity:0.55 }));
+  clearing.rotation.x = -Math.PI/2;
+  clearing.position.set(0, 0.012, 0);
+  room.add(clearing);
+
+  /* Dense perimeter forest trees */
+  for(let a=0;a<Math.PI*2;a += (Math.PI*2)/24){
+    const r = 20.5 + Math.random()*2.5;
+    makeTree(room, Math.cos(a)*r, Math.sin(a)*r, 1.05+Math.random()*0.55);
+  }
+
+  /* Perimeter bushes and ferns for a fuller woodland boundary */
+  for(let a=0;a<Math.PI*2;a += (Math.PI*2)/18){
+    const r = 18.2 + Math.random()*1.4;
+    makeBush(room, Math.cos(a)*r, Math.sin(a)*r, 0.85+Math.random()*0.4);
+  }
+
+  makeRock(room, -17, 4, 1);
+  makeRock(room, 17, -5, 0.8);
+  makeRock(room, -6, -17, 0.9);
+  makeBush(room, -14, -8, 0.9);
+  makeBush(room, 13, 9, 0.85);
+
+  ghostBits = [];
+  const fireflyMat = new THREE.MeshStandardMaterial({ color:0xdff29b, transparent:true, opacity:0.45, emissive:0xcfe876, emissiveIntensity:0.8 });
+  for(let i=0;i<6;i++){
+    const g = new THREE.Mesh(new THREE.SphereGeometry(0.08,8,8), fireflyMat.clone());
+    g.position.set((Math.random()-0.5)*26, 0.8+Math.random()*1.6, (Math.random()-0.5)*26);
+    g.userData.baseY = g.position.y;
+    g.userData.phase = Math.random()*Math.PI*2;
+    room.add(g);
+    ghostBits.push(g);
+  }
+
+  cfg.props(room);
+  buildDoors(room);
+  stairMesh = null;
+
+  player.position.set(0,0,9);
+  playerYaw = Math.PI;
+  player.rotation.y = playerYaw;
+}
+
+function makeTree(room, x, z, scale=1){
+  const trunkMat = new THREE.MeshStandardMaterial({ color:0x4a3522, roughness:.95 });
+  const leafPalette = [0x1f4d26, 0x285c2d, 0x2f6932];
+  const leafColor = leafPalette[Math.floor(Math.random()*leafPalette.length)];
+  const leafMat = new THREE.MeshStandardMaterial({ color:leafColor, roughness:.9 });
+  const tree = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16*scale,0.28*scale,2.2*scale,8), trunkMat);
+  trunk.position.y = 1.1*scale;
+  trunk.castShadow = true;
+  const leaf1 = new THREE.Mesh(new THREE.ConeGeometry(1.15*scale,1.9*scale,9), leafMat);
+  leaf1.position.y = 2.6*scale;
+  leaf1.castShadow = true;
+  const leaf2 = new THREE.Mesh(new THREE.ConeGeometry(0.9*scale,1.55*scale,9), leafMat);
+  leaf2.position.y = 3.6*scale;
+  leaf2.castShadow = true;
+  const leaf3 = new THREE.Mesh(new THREE.ConeGeometry(0.62*scale,1.15*scale,8), leafMat);
+  leaf3.position.y = 4.45*scale;
+  leaf3.castShadow = true;
+  tree.add(trunk, leaf1, leaf2, leaf3);
+  tree.position.set(x,0,z);
+  room.add(tree);
+  return tree;
+}
+function makeBush(room, x, z, scale=1){
+  const bushMat = new THREE.MeshStandardMaterial({ color:0x2a5729, roughness:.95 });
+  const g = new THREE.Group();
+  for(let i=0;i<3;i++){
+    const puff = new THREE.Mesh(new THREE.DodecahedronGeometry((0.36+i*0.06)*scale, 0), bushMat);
+    puff.position.set((i-1)*0.28*scale, 0.28*scale, (Math.random()-0.5)*0.2*scale);
+    puff.castShadow = true; puff.receiveShadow = true;
+    g.add(puff);
+  }
+  g.position.set(x, 0, z);
+  room.add(g);
+  return g;
+}
+function makeRock(room, x, z, scale=1){
+  const rockMat = new THREE.MeshStandardMaterial({ color:0x5e6659, roughness:1 });
+  const mossMat = new THREE.MeshStandardMaterial({ color:0x3f6638, roughness:1 });
+  const g = new THREE.Group();
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7*scale,0), rockMat);
+  rock.position.y = 0.35*scale;
+  rock.rotation.set(Math.random(),Math.random(),Math.random());
+  rock.castShadow = true; rock.receiveShadow = true;
+  const moss = new THREE.Mesh(new THREE.SphereGeometry(0.42*scale,8,6,0,Math.PI*2,0,Math.PI/2), mossMat);
+  moss.position.set(0, 0.62*scale, 0);
+  g.add(rock, moss);
+  g.position.set(x,0,z);
+  room.add(g);
+  return g;
+}
+function makeGlowMushroom(room, x, z){
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.04,0.16,6), new THREE.MeshStandardMaterial({ color:0xd8cfb8, roughness:.9 }));
+  stem.position.set(x,0.08,z);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.13,8,8,0,Math.PI*2,0,Math.PI/2),
+    new THREE.MeshStandardMaterial({ color:0xb85a3a, emissive:0x6e2e18, emissiveIntensity:0.35 }));
+  cap.position.set(x,0.15,z);
+  room.add(stem, cap);
+}
+
+function addForestSet1(room){
+  makeTree(room, -5, -3, 1.1);
+  makeTree(room, 6, -6, 0.9);
+  makeTree(room, -7, 6, 1.0);
+  makeBush(room, -4.2, -2.0, 0.9);
+  makeBush(room, 5.2, -5.0, 0.8);
+  makeRock(room, 2, 1, 0.7);
+  makeGlowMushroom(room, -2,-2);
+  makeGlowMushroom(room, -1.6,-1.7);
+}
+function addForestSet2(room){
+  makeTree(room, -4, 5, 1.0);
+  makeTree(room, 5, 4, 1.2);
+  makeTree(room, -8, -4, 0.9);
+  makeBush(room, -3.2, 4.0, 0.95);
+  makeBush(room, 4.1, 3.0, 0.85);
+  makeRock(room, 0, -3, 0.8);
+  makeGlowMushroom(room, 3,2);
+}
+function addForestSet3(room){
+  makeTree(room, 6, -2, 1.0);
+  makeTree(room, -6, -6, 1.1);
+  makeTree(room, -3, 7, 0.9);
+  makeBush(room, 5.0, -1.1, 0.9);
+  makeBush(room, -5.0, -5.1, 0.8);
+  makeRock(room, -1, 3, 0.9);
+  makeGlowMushroom(room, -4,1);
+  makeGlowMushroom(room, -3.7,1.3);
+}
+function addForestSet4(room){
+  makeTree(room, -6, 2, 1.0);
+  makeTree(room, 7, 3, 0.95);
+  makeTree(room, 3, -7, 1.05);
+  makeBush(room, -5.0, 1.2, 0.85);
+  makeBush(room, 6.2, 2.2, 0.9);
+  makeRock(room, -3, -2, 0.7);
+  makeGlowMushroom(room, 5,-2);
+}
+function addForestSet5(room){
+  makeTree(room, -5, -5, 1.15);
+  makeTree(room, 5, -4, 1.0);
+  makeTree(room, -2, 6, 0.9);
+  makeTree(room, 2, 6, 0.95);
+  makeBush(room, -4.0, -4.1, 0.9);
+  makeBush(room, 4.2, -3.2, 0.8);
+  makeRock(room, 0, 0.5, 0.6);
+  makeGlowMushroom(room, 0,2);
+  makeGlowMushroom(room, 0.4,2.3);
+}
+
+/* ==================================================================
+   LEVEL 3 ENVIRONMENT — REALISTIC BUS INTERIOR (balanced lighting)
+================================================================== */
+function buildAirplaneRoom(cfg){
+  if(worldGroup.roomParts) worldGroup.remove(worldGroup.roomParts);
+  const room = new THREE.Group();
+  worldGroup.roomParts = room;
+  worldGroup.add(room);
+
+  scene.fog = new THREE.FogExp2(cfg.fogColor, 0.011);
+  scene.background = new THREE.Color(cfg.fogColor);
+
+  const amb = new THREE.AmbientLight(0xf0f4f8, 0.85);
+  const hemi = new THREE.HemisphereLight(0xf5f9fc, 0x454c54, 0.7);
+  room.add(amb, hemi);
+
+  flickerLight = new THREE.PointLight(0xfff4e0, 0.85, 38, 2);
+  flickerLight.position.set(-8,4.6,0);
+  room.add(flickerLight);
+
+  const cabinLight2 = new THREE.PointLight(0xfff4e0, 0.85, 38, 2);
+  cabinLight2.position.set(8,4.6,0);
+  room.add(cabinLight2);
+
+  const fillLight = new THREE.PointLight(0xe6eff6, 0.7, 36, 2);
+  fillLight.position.set(0,4.2,10);
+  room.add(fillLight);
+
+  const floorMat = new THREE.MeshStandardMaterial({ color:cfg.floorColor, roughness:.85 });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40,40), floorMat);
+  floor.rotation.x = -Math.PI/2;
+  floor.receiveShadow = true;
+  room.add(floor);
+
+  /* Center aisle with rubber tread strips */
+  const aisleMat = new THREE.MeshStandardMaterial({ color:0x4a525c, roughness:.8 });
+  const aisle = new THREE.Mesh(new THREE.PlaneGeometry(2.6,40), aisleMat);
+  aisle.rotation.x = -Math.PI/2;
+  aisle.position.set(0,0.012,0);
+  room.add(aisle);
+  const treadMat = new THREE.MeshStandardMaterial({ color:0x2b3036, roughness:.95 });
+  for(let z=-18;z<=18;z+=1.2){
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.14), treadMat);
+    strip.rotation.x = -Math.PI/2;
+    strip.position.set(0, 0.016, z);
+    room.add(strip);
+  }
+
+  const wallMat = new THREE.MeshStandardMaterial({ color:cfg.wallColor, roughness:.7, metalness:.15 });
+  const wallH = 8, wallLen = 40, wallT = 0.5;
+  const wallDefs = [
+    {pos:[0,wallH/2,-20], rot:0},
+    {pos:[0,wallH/2,20], rot:0},
+    {pos:[-20,wallH/2,0], rot:Math.PI/2},
+    {pos:[20,wallH/2,0], rot:Math.PI/2},
+  ];
+  wallDefs.forEach(w=>{
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(wallLen,wallH,wallT), wallMat);
+    wall.position.set(...w.pos);
+    wall.rotation.y = w.rot;
+    wall.receiveShadow = true;
+    wall.castShadow = true;
+    room.add(wall);
+  });
+
+  for(let i=-16;i<=16;i+=4){
+    addCabinWindow(room, i, 4.6, -19.7, 0);
+    addCabinWindow(room, i, 4.6, 19.7, Math.PI);
+  }
+
+  /* Overhead luggage racks along both sides */
+  const rackMat = new THREE.MeshStandardMaterial({ color:0x5e6670, metalness:.4, roughness:.5 });
+  [-18.2, 18.2].forEach(zPos => {
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(34, 0.14, 1.5), rackMat);
+    rack.position.set(0, 6.2, zPos);
+    room.add(rack);
+  });
+
+  /* Overhead handrails / grab bars running along the bus aisle */
+  const railMat = new THREE.MeshStandardMaterial({ color:0xd8dde2, metalness:.6, roughness:.3 });
+  [-1.3, 1.3].forEach(rx => {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 36, 10), railMat);
+    rail.rotation.x = Math.PI/2;
+    rail.position.set(rx, 5.4, 0);
+    room.add(rail);
+  });
+  for(let i=-14;i<=14;i+=4.5){
+    [-1.3, 1.3].forEach(rx => {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.04), new THREE.MeshStandardMaterial({color:0xe0a458, roughness:.6}));
+      strap.position.set(rx, 5.1, i);
+      room.add(strap);
+    });
+  }
+
+  /* Front windshield, dashboard, instrument cluster, and steering wheel */
+  const windshield = new THREE.Mesh(
+    new THREE.PlaneGeometry(14, 3.6),
+    new THREE.MeshStandardMaterial({ color:0x8fbce6, emissive:0x6fa2cf, emissiveIntensity:0.25, transparent:true, opacity:0.75, side:THREE.DoubleSide })
+  );
+  windshield.position.set(0, 4.4, -19.65);
+  room.add(windshield);
+  boxProp(room, 0x2f353b, 14, 1.2, 1.2, 0, 1.0, -19.1);
+  const cluster = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 0.08), new THREE.MeshStandardMaterial({ color:0x11161c, emissive:0x1e4c66, emissiveIntensity:0.6 }));
+  cluster.position.set(-4.2, 1.65, -18.45);
+  room.add(cluster);
+  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 8, 18), new THREE.MeshStandardMaterial({ color:0x1b1f24, roughness:.6 }));
+  wheel.position.set(-4.2, 1.7, -18.2);
+  wheel.rotation.x = 0.55;
+  room.add(wheel);
+
+  ghostBits = [];
+
+  cfg.props(room);
+  spawnPuzzlePanel(room, cfg);
+  spawnClues(room, cfg);
+  buildDoors(room);
+  stairMesh = null;
+
+  player.position.set(0,0,9);
+  playerYaw = Math.PI;
+  player.rotation.y = playerYaw;
+}
+
+function addCabinWindow(room,x,y,z,rotY){
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.0, 0.14), new THREE.MeshStandardMaterial({color:0x2a2e33, roughness:.7}));
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(2.85, 1.65), new THREE.MeshStandardMaterial({color:0x9fd0ff, emissive:0x9fd0ff, emissiveIntensity:0.45, side:THREE.DoubleSide}));
+  pane.position.z = 0.08;
+  const win = new THREE.Group();
+  win.add(frame,pane);
+  win.position.set(x,y,z);
+  win.rotation.y = rotY;
+  room.add(win);
+}
+
+function addSeat(room,x,z,mat){
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.0,0.5,0.9), mat);
+  seat.position.set(x,0.35,z);
+  seat.castShadow = true; seat.receiveShadow = true;
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1.0,1.0,0.15), mat);
+  back.position.set(x,0.95,z-0.42);
+  back.castShadow = true;
+  room.add(seat, back);
+}
+function addSeatRow(room, z, seatColor){
+  const mat = new THREE.MeshStandardMaterial({ color:seatColor, roughness:.8 });
+  [-5,-3.7,-2.4].forEach(x=> addSeat(room,x,z,mat));
+  [2.4,3.7,5].forEach(x=> addSeat(room,x,z,mat));
+}
+
+function spawnPuzzlePanel(room, cfg){
+  const standMat = new THREE.MeshStandardMaterial({ color:0x33383d, roughness:.6, metalness:.3 });
+  const screenMat = new THREE.MeshStandardMaterial({ color:0x0c0f10, emissive:0x1a2a33, emissiveIntensity:0.6 });
+  const group = new THREE.Group();
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.7,1.3,0.25), standMat);
+  stand.position.y = 0.65;
+  stand.castShadow = true;
+  const screen = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,0.05), screenMat);
+  screen.position.set(0,1.05,0.15);
+  group.add(stand, screen);
+  for(let r=0;r<2;r++){
+    for(let c=0;c<2;c++){
+      const btn = new THREE.Mesh(new THREE.BoxGeometry(0.12,0.12,0.05), new THREE.MeshStandardMaterial({color:0x888f94}));
+      btn.position.set(-0.1+c*0.2, 0.55+r*0.18, 0.15);
+      group.add(btn);
+    }
+  }
+  group.position.set(cfg.panelPos.x, 0, cfg.panelPos.z);
+  group.lookAt(0,0.9,0);
+  room.add(group);
+  puzzlePanel = { group, screen, position: group.position };
+}
+
+/* Two clue props per round — visually distinct (amber = A, teal = B) but their
+   content (the candidate symbol) is only revealed when the player inspects them. */
+function spawnClueProp(room, id, pos){
+  const color = id === 'A' ? 0xe0a458 : 0x6fd0c9;
+  const mat = new THREE.MeshStandardMaterial({ color, emissive:color, emissiveIntensity:0.5, metalness:.3, roughness:.4 });
+  const card = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.7,0.06), mat);
+  card.position.set(pos.x, 1.1, pos.z);
+  card.castShadow = true;
+  room.add(card);
+  return { id, mesh: card, position: card.position };
+}
+function spawnClues(room, cfg){
+  clueSlots = [
+    spawnClueProp(room, 'A', cfg.clueAPos),
+    spawnClueProp(room, 'B', cfg.clueBPos)
+  ];
+}
+
+function addAirplaneSet1(room){
+  addSeatRow(room,-9,0x2f5a7a); addSeatRow(room,9,0x2f5a7a);
+  boxProp(room,0x707880,1.2,1.0,0.6,-8,0.5,0);
+}
+function addAirplaneSet2(room){
+  addSeatRow(room,-9,0x7a2f34); addSeatRow(room,9,0x7a2f34);
+  boxProp(room,0x707880,1.2,1.0,0.6,7,0.5,-8);
+}
+function addAirplaneSet3(room){
+  addSeatRow(room,-9,0x555a5e); addSeatRow(room,9,0x555a5e);
+  boxProp(room,0x707880,1.4,1.1,0.8,-7,0.55,7);
+}
+function addAirplaneSet4(room){
+  addSeatRow(room,-9,0x2f7a6c); addSeatRow(room,9,0x2f7a6c);
+  boxProp(room,0x707880,1.2,1.0,0.6,6,0.5,7);
+}
+function addAirplaneSet5(room){
+  addSeatRow(room,-9,0x233a5c); addSeatRow(room,9,0x233a5c);
+  boxProp(room,0x707880,1.6,1.2,0.8,0,0.6,-9);
+}
+
+/* ==================================================================
+   LEVEL 4 ENVIRONMENT — REALISTIC OLD WOODEN PIRATE SHIP
+================================================================== */
+function buildShipRoom(cfg){
+  if(worldGroup.roomParts) worldGroup.remove(worldGroup.roomParts);
+  const room = new THREE.Group();
+  worldGroup.roomParts = room;
+  worldGroup.add(room);
+
+  scene.fog = new THREE.FogExp2(cfg.fogColor, 0.018);
+  scene.background = new THREE.Color(cfg.fogColor);
+
+  const amb = new THREE.AmbientLight(0xd9c2a3, 0.85);
+  const hemi = new THREE.HemisphereLight(0x9cb8cc, 0x3b2818, 0.75);
+  room.add(amb, hemi);
+
+  flickerLight = new THREE.PointLight(0xffb866, 1.45, 38, 2);
+  flickerLight.position.set(0,5.2,2);
+  flickerLight.castShadow = true;
+  room.add(flickerLight);
+
+  const fillLight = new THREE.PointLight(0xffc985, 0.9, 38, 2);
+  fillLight.position.set(-9,4,-9);
+  room.add(fillLight);
+  const fillLight2 = new THREE.PointLight(0x88b4cc, 0.7, 38, 2);
+  fillLight2.position.set(9,4,9);
+  room.add(fillLight2);
+
+  /* Planked wooden deck floor */
+  const floorMat = new THREE.MeshStandardMaterial({ color:cfg.floorColor, roughness:.88 });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40,40), floorMat);
+  floor.rotation.x = -Math.PI/2;
+  floor.receiveShadow = true;
+  room.add(floor);
+
+  const seamMat = new THREE.MeshStandardMaterial({ color:0x21140a, transparent:true, opacity:0.35 });
+  for(let i=-18;i<=18;i+=2.0){
+    const seam = new THREE.Mesh(new THREE.PlaneGeometry(0.06,40), seamMat);
+    seam.rotation.x = -Math.PI/2; seam.position.set(i,0.01,0);
+    room.add(seam);
+  }
+
+  /* Timber hull walls / bulwarks */
+  const wallMat = new THREE.MeshStandardMaterial({ color:cfg.wallColor, roughness:.9 });
+  const wallH = 8, wallLen = 40, wallT = 0.5;
+  const wallDefs = [
+    {pos:[0,wallH/2,-20], rot:0},
+    {pos:[0,wallH/2,20], rot:0},
+    {pos:[-20,wallH/2,0], rot:Math.PI/2},
+    {pos:[20,wallH/2,0], rot:Math.PI/2},
+  ];
+  wallDefs.forEach(w=>{
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(wallLen,wallH,wallT), wallMat);
+    wall.position.set(...w.pos);
+    wall.rotation.y = w.rot;
+    wall.receiveShadow = true;
+    wall.castShadow = true;
+    room.add(wall);
+  });
+
+  /* Wooden vertical ribs and overhead deck beams */
+  const beamMat = new THREE.MeshStandardMaterial({ color:0x3b2616, roughness:.95 });
+  for(let i=-16;i<=16;i+=8){
+    const ribL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 8, 0.55), beamMat);
+    ribL.position.set(-19.6, 4, i);
+    const ribR = ribL.clone();
+    ribR.position.set(19.6, 4, i);
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(40, 0.45, 0.55), beamMat);
+    cross.position.set(0, 7.6, i);
+    room.add(ribL, ribR, cross);
+  }
+
+  addPorthole(room,-6,4.4,-19.7,0);
+  addPorthole(room,9,4.4,19.7,Math.PI);
+  addPorthole(room,-19.7,4.4,8,Math.PI/2);
+  addPorthole(room,19.7,4.4,-6,-Math.PI/2);
+
+  /* Decorative coiled rope & pirate-ship lantern glow accents */
+  ghostBits = [];
+  const sparkMat = new THREE.MeshStandardMaterial({ color:0xffc16b, transparent:true, opacity:0.4, emissive:0xffa940, emissiveIntensity:0.65 });
+  for(let i=0;i<4;i++){
+    const g = new THREE.Mesh(new THREE.SphereGeometry(0.06,8,8), sparkMat.clone());
+    g.position.set((Math.random()-0.5)*24, 1.4+Math.random()*2, (Math.random()-0.5)*24);
+    g.userData.baseY = g.position.y;
+    g.userData.phase = Math.random()*Math.PI*2;
+    room.add(g);
+    ghostBits.push(g);
+  }
+
+  cfg.props(room);
+  buildDoors(room);
+  stairMesh = null;
+
+  player.position.set(0,0,9);
+  playerYaw = Math.PI;
+  player.rotation.y = playerYaw;
+}
+
+function addPorthole(room,x,y,z,rotY){
+  const ringMat = new THREE.MeshStandardMaterial({ color:0x6b4f2b, metalness:.45, roughness:.55 });
+  const paneMat = new THREE.MeshStandardMaterial({ color:0x3f88a8, emissive:0x1b4f66, emissiveIntensity:0.45, side:THREE.DoubleSide });
+  const win = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.54,0.1,8,20), ringMat);
+  const pane = new THREE.Mesh(new THREE.CircleGeometry(0.45,20), paneMat);
+  win.add(ring,pane);
+  win.position.set(x,y,z);
+  win.rotation.y = rotY;
+  room.add(win);
+}
+function addBarrel(room,x,z){
+  const woodMat = new THREE.MeshStandardMaterial({ color:0x634025, roughness:.9 });
+  const hoopMat = new THREE.MeshStandardMaterial({ color:0x2b2d30, metalness:.5, roughness:.5 });
+  const barrel = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.38,1.0,12), woodMat);
+  body.position.y = 0.5;
+  body.castShadow = true; body.receiveShadow = true;
+  const hoop1 = new THREE.Mesh(new THREE.TorusGeometry(0.41,0.03,6,14), hoopMat);
+  hoop1.rotation.x = Math.PI/2; hoop1.position.y = 0.25;
+  const hoop2 = hoop1.clone(); hoop2.position.y = 0.78;
+  barrel.add(body, hoop1, hoop2);
+  barrel.position.set(x,0,z);
+  room.add(barrel);
+}
+function addRopeCoil(room,x,z){
+  const ropeMat = new THREE.MeshStandardMaterial({ color:0x9c8256, roughness:1 });
+  const coil = new THREE.Mesh(new THREE.TorusGeometry(0.45,0.12,8,16), ropeMat);
+  coil.rotation.x = Math.PI/2;
+  coil.position.set(x, 0.12, z);
+  coil.receiveShadow = true;
+  room.add(coil);
+}
+function addShipWheelStand(room,x,z){
+  const woodMat = new THREE.MeshStandardMaterial({ color:0x4f321c, roughness:.85 });
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.7,1.1,0.45), woodMat);
+  stand.position.set(x,0.55,z);
+  stand.castShadow = true;
+  const helm = new THREE.Mesh(new THREE.TorusGeometry(0.55,0.07,8,16), woodMat);
+  helm.position.set(x, 1.35, z+0.25);
+  room.add(stand, helm);
+}
+function addPipe(room,x,y,z,length){
+  const beamMat = new THREE.MeshStandardMaterial({ color:0x4a311e, roughness:.9 });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,length,10), beamMat);
+  beam.rotation.z = Math.PI/2;
+  beam.position.set(x,y,z);
+  beam.castShadow = true;
+  room.add(beam);
+  return beam;
+}
+
+function addShipSet1(room){
+  boxProp(room,0x6e4c2e,1.4,1.0,1.4,-6,0.5,-3);
+  addBarrel(room,-6,-1.2);
+  addRopeCoil(room,4,4);
+  boxProp(room,0x6e4c2e,1.4,1.0,1.4,5,0.5,-6);
+}
+function addShipSet2(room){
+  addBarrel(room,-4,2);
+  addBarrel(room,-3,2.3);
+  addRopeCoil(room,-6,-4);
+  boxProp(room,0x593c23,1.2,1.6,1.2,6,0.8,3);
+}
+function addShipSet3(room){
+  boxProp(room,0x6e4c2e,1.2,0.9,1.2,3,0.45,-2);
+  addBarrel(room,3,-0.4);
+  boxProp(room,0x523620,1.8,0.8,0.8,-5,0.4,6);
+  addRopeCoil(room,-3.5,5.5);
+}
+function addShipSet4(room){
+  addBarrel(room,2,-5);
+  addBarrel(room,3,-4.5);
+  boxProp(room,0x6e4c2e,1.4,1.0,1.4,-3,0.5,4);
+  boxProp(room,0x523620,1.0,1.8,1.0,7,0.9,-2);
+}
+function addShipSet5(room){
+  addShipWheelStand(room,0,5);
+  addBarrel(room,-5,3);
+  addRopeCoil(room,-3.8,3.2);
+  boxProp(room,0x6e4c2e,1.2,0.9,1.2,5,0.45,-4);
+}
+
+/* ==================================================================
+   SHARED FOUR-DOOR SYSTEM (used by all levels — unchanged)
+================================================================== */
+function buildDoors(room){
+  doors = [];
+  const realIndex = Math.floor(Math.random()*DOOR_SLOTS.length);
+
+  DOOR_SLOTS.forEach((slot, idx) => {
+    const doorMat = new THREE.MeshStandardMaterial({ color:0x1d130b, roughness:.8 });
+    const frameMat = new THREE.MeshStandardMaterial({ color:0x0e0906, roughness:.9 });
+    const handleMat = new THREE.MeshStandardMaterial({ color:0xb08a4e, metalness:.6, roughness:.3 });
+
+    const group = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.3,4.3,0.35), frameMat);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(1.9,4.0,0.2), doorMat);
+    slab.position.z = 0.1;
+    const handle = new THREE.Mesh(new THREE.SphereGeometry(0.08,8,8), handleMat);
+    handle.position.set(0.7,0,0.25);
+    group.add(frame, slab, handle);
+    group.position.set(slot.x, 2.15, slot.z);
+    group.lookAt(0,2.15,0);
+    group.castShadow = true;
+    room.add(group);
+
+    doors.push({ group, slab, isReal: idx === realIndex, position: group.position });
+  });
+}
+
+function nearestDoor(){
+  let best = null, bestDist = Infinity;
+  doors.forEach(d => {
+    const dd = dist2D(player.position, d.position);
+    if(dd < bestDist){ bestDist = dd; best = d; }
+  });
+  if(best && bestDist < 3.2) return best;
+  return null;
+}
+function nearestClue(){
+  if(!clueSlots || !clueSlots.length) return null;
+  let best = null, bestDist = Infinity;
+  clueSlots.forEach(c => {
+    const dd = dist2D(player.position, c.position);
+    if(dd < bestDist){ bestDist = dd; best = c; }
+  });
+  if(best && bestDist < 2.2) return best;
+  return null;
+}
+
+function currentRoundsForLevel(){
+  return LEVELS[currentLevel].rounds;
+}
+
+/* ---------------- DOOR / CLUE / PUZZLE / QUESTION FLOW ---------------- */
+function handleInteractKey(e){
+  if(e.key.toLowerCase() !== 'e') return;
+  if(phase !== 'explore') return;
+
+  if(currentLevel === 3){
+    const nc = nearestClue();
+    if(nc){ openClue(nc); return; }
+    if(puzzlePanel && !puzzleSolved && dist2D(player.position, puzzlePanel.position) < 2.6){
+      openPuzzle();
+      return;
+    }
+  }
+
+  const near = nearestDoor();
+  if(!near) return;
+
+  if(near.isReal){
+    if(currentLevel === 3 && !puzzleSolved){
+      showToast('Solve the program at the control panel first.', 'fake');
+      return;
+    }
+    openQuestion();
+  } else {
+    showToast('FAKE DOOR — try another one', 'fake');
+    near.slab.material.emissive = new THREE.Color(0x552018);
+    near.slab.material.emissiveIntensity = 0.8;
+    setTimeout(()=>{ if(near.slab.material) near.slab.material.emissiveIntensity = 0; }, 500);
+  }
+}
+
+/* --- Level 3: clue inspection --- */
+function openClue(clue){
+  phase = 'clue';
+  const cfg = currentRoundsForLevel()[currentRound];
+  const symbol = clue.id === 'A' ? cfg.puzzle.clueA : cfg.puzzle.clueB;
+  document.getElementById('clueLabel').textContent = `CLUE ${clue.id}`;
+  document.getElementById('clueText').textContent = `Fragment found: "${symbol}"`;
+  document.getElementById('clueModal').classList.remove('hidden');
+  document.getElementById('prompt').classList.add('hidden');
+  cluesInspected[clue.id] = true;
+}
+function onClueOk(){
+  document.getElementById('clueModal').classList.add('hidden');
+  if(phase === 'clue') phase = 'explore';
+}
+
+/* --- Level 3: incomplete program terminal --- */
+function openPuzzle(){
+  phase = 'puzzle';
+  const cfg = currentRoundsForLevel()[currentRound];
+  document.getElementById('puzzleLabel').textContent = cfg.puzzle.label;
+  document.getElementById('puzzleProgram').textContent = cfg.puzzle.program;
+  document.getElementById('puzzleHint').textContent = 'Insert the clue that correctly completes the program.';
+  const outLine = document.getElementById('puzzleOutputLine');
+  outLine.className = 'hidden';
+  outLine.textContent = '';
+  document.getElementById('puzzleModal').classList.remove('hidden');
+  document.getElementById('prompt').classList.add('hidden');
+}
+function onInsertClue(id){
+  const cfg = currentRoundsForLevel()[currentRound];
+  const outLine = document.getElementById('puzzleOutputLine');
+
+  if(!cluesInspected.A || !cluesInspected.B){
+    showToast('Inspect both clues in the cabin first.', 'fake');
+    return;
+  }
+
+  const symbol = id === 'A' ? cfg.puzzle.clueA : cfg.puzzle.clueB;
+  const filled = cfg.puzzle.program.replace('___', symbol);
+  document.getElementById('puzzleProgram').textContent = filled;
+
+  if(id === cfg.puzzle.correctClue){
+    collectedCode = cfg.puzzle.answer;
+    puzzleSolved = true;
+    outLine.textContent = `PROGRAM RAN SUCCESSFULLY `;
+    outLine.className = 'output success';
+    if(puzzlePanel && puzzlePanel.screen){
+      puzzlePanel.screen.material.emissive = new THREE.Color(0x4fae6f);
+      puzzlePanel.screen.material.emissiveIntensity = 1.2;
+    }
+    updateHUD();
+    setTimeout(()=>{
+      document.getElementById('puzzleModal').classList.add('hidden');
+      if(phase === 'puzzle') phase = 'explore';
+    }, 1500);
+  } else {
+    outLine.textContent = 'PROGRAM ERROR — that clue does not fit. Try the other one.';
+    outLine.className = 'output error';
+    setTimeout(()=>{
+      document.getElementById('puzzleProgram').textContent = cfg.puzzle.program;
+    }, 900);
+  }
+}
+
+function openQuestion(){
+  phase = 'question';
+  const globalRound = (currentLevel-1)*5 + currentRound + 1;
+
+  /* Feature 6 safeguard: verify uniqueness before ever displaying a question */
+  if(usedQuestionTexts.has(activeQuestion.text)){
+    console.warn('Duplicate question text blocked from re-display:', activeQuestion.text);
+  }
+  usedQuestionTexts.add(activeQuestion.text);
+
+  document.getElementById('qLabel').textContent = `ROUND ${globalRound} — QUESTION`;
+  document.getElementById('qText').textContent = activeQuestion.text;
+  const optWrap = document.getElementById('qOptions');
+  optWrap.innerHTML = '';
+  const letters = ['A','B','C','D'];
+  activeQuestion.options.forEach((opt, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'opt';
+    btn.innerHTML = `<span class="k">${letters[idx]}</span>${opt}`;
+    btn.onclick = () => handleAnswer(idx);
+    optWrap.appendChild(btn);
+  });
+  document.getElementById('questionModal').classList.remove('hidden');
+  document.getElementById('prompt').classList.add('hidden');
+  document.getElementById('hudCodeRow').classList.add('hidden'); // hide the collected code while the question is on screen
+}
+
+function handleAnswer(idx){
+  document.getElementById('questionModal').classList.add('hidden');
+  updateHUD(); // restore the HUD (including the access-code row) now that the question is closed
+  const rounds = currentRoundsForLevel();
+  if(idx === activeQuestion.correct){
+    correctCount++;
+    totalMarks += 2; // MARKS: +2 for this correctly completed round
+    showToast('CORRECT!', 'correct');
+    doors.forEach(d => worldGroup.roomParts.remove(d.group));
+    doors = [];
+    if(currentRound === rounds.length - 1){
+      phase = 'opening';
+      if(currentLevel < 4){
+        setTimeout(()=>triggerLevelComplete(currentLevel), 900);
+      } else {
+        setTimeout(triggerFinalVictory, 900);
+      }
+    } else {
+      spawnStaircase();
+      phase = 'stair';
+    }
+  } else {
+    wrongCount++;
+    levelWrongCount++;
+    updateHUD();
+    showToast('WRONG ANSWER', 'wrong');
+    if(wrongCount >= 5){
+      if(currentLevel < 4){
+        setTimeout(()=>triggerLevelSkip(currentLevel), 700);
+      } else {
+        setTimeout(triggerFinalFail, 700);
+      }
+    } else {
+      if(currentLevel === 3){
+        puzzleSolved = false;
+        collectedCode = null;
+        cluesInspected = { A:false, B:false };
+        if(puzzlePanel && puzzlePanel.screen){
+          puzzlePanel.screen.material.emissive = new THREE.Color(0x1a2a33);
+          puzzlePanel.screen.material.emissiveIntensity = 0.6;
+        }
+        showToast('WRONG ANSWER — Find the clues again!', 'wrong');
+      }
+      phase = 'explore';
+    }
+  }
+}
+
+/* ==================================================================
+   STAIRCASE — Level 1 & 2 now require reaching the TOP (climb mechanic).
+   Level 3 & 4 keep the original simple proximity trigger (unchanged).
+================================================================== */
+function spawnStaircase(){
+  const room = worldGroup.roomParts;
+  stairMesh = new THREE.Group();
+  const steps = 8;
+
+  if(currentLevel === 2){
+    /* Tree/log staircase for the forest */
+    const logMat = new THREE.MeshStandardMaterial({ color:0x5a4326, roughness:.95 });
+    const mossMat = new THREE.MeshStandardMaterial({ color:0x3d5a3a, roughness:1 });
+    for(let i=0;i<steps;i++){
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,2.2,10), logMat);
+      log.rotation.z = Math.PI/2;
+      log.position.set(0, 0.15+i*0.32, -i*0.9);
+      log.castShadow = true; log.receiveShadow = true;
+      stairMesh.add(log);
+      const mossCap = new THREE.Mesh(new THREE.CylinderGeometry(0.46,0.46,0.06,10), mossMat);
+      mossCap.rotation.z = Math.PI/2;
+      mossCap.position.set(0, 0.15+i*0.32+0.19, -i*0.9);
+      stairMesh.add(mossCap);
+    }
+    const railMat = new THREE.MeshStandardMaterial({ color:0x4a3520, roughness:.9 });
+    [-1.2,1.2].forEach(rx=>{
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,steps*0.9,8), railMat);
+      rail.rotation.x = Math.PI/2;
+      rail.position.set(rx, 1.6, -((steps-1)*0.9)/2);
+      stairMesh.add(rail);
+    });
+  } else {
+    /* Wooden staircase — Level 1 (and unchanged default look for Levels 3/4) */
+    const stepMat = new THREE.MeshStandardMaterial({ color:0x5a4326, roughness:.8, emissive:0xffb347, emissiveIntensity:0.15 });
+    for(let i=0;i<steps;i++){
+      const step = new THREE.Mesh(new THREE.BoxGeometry(2.2,0.3,0.9), stepMat);
+      step.position.set(0, 0.15+i*0.32, -i*0.9);
+      step.castShadow = true; step.receiveShadow = true;
+      stairMesh.add(step);
+    }
+  }
+
+  const spot = [ {x:0,z:12}, {x:0,z:-12}, {x:12,z:0}, {x:-12,z:0} ][currentRound % 4];
+  stairMesh.position.set(spot.x, 0, spot.z);
+  stairMesh.rotation.y = Math.random()*Math.PI*2;
+  room.add(stairMesh);
+  stairMesh.updateMatrixWorld(true);
+
+  /* Level 1 & 2 require physically climbing to the top; Levels 3 & 4 keep the
+     original simple proximity trigger so their behavior stays unchanged. */
+  stairMode = (currentLevel === 1 || currentLevel === 2 || currentLevel == 3 || currentLevel == 4 ) ? 'climb' : 'simple';
+}
+
+/* Part 3/4 — save this level's actual correct/wrong counts + elapsed time
+   so the final results screen can show real per-level data. */
+function saveLevelResult(levelNum){
+  const elapsed = levelStartTime ? Math.max(0, Math.floor((Date.now()-levelStartTime)/1000)) : 0;
+  levelStats[levelNum] = { correct: correctCount, wrong: levelWrongCount, time: elapsed };
+}
+
+/* Part 5 — build the level-wise + total results markup from real saved data */
+function formatLevelStats(){
+  const total = { correct:0, wrong:0, time:0 };
+  let rows = '';
+  for(let lvl=1; lvl<=4; lvl++){
+    const s = levelStats[lvl] || {correct:0,wrong:0,time:0};
+    total.correct += s.correct;
+    total.wrong += s.wrong;
+    total.time += s.time;
+    rows += `<div class="resultRow"><strong>LEVEL ${lvl}</strong><br>` +
+      `✓ Correct: ${s.correct} &nbsp;&nbsp; ✗ Wrong: ${s.wrong} &nbsp;&nbsp; ⏱ Time: ${formatTime(s.time)}</div>`;
+  }
+  rows += `<div class="resultRow resultTotal"><strong>TOTAL RESULT</strong><br>` +
+    `Total Correct: ${total.correct} &nbsp;&nbsp; Total Wrong: ${total.wrong} &nbsp;&nbsp; Total Time: ${formatTime(total.time)}</div>`;
+  return rows;
+}
+
+/* Final beach-screen results markup: Total Marks (2 per correctly completed
+   round, 20 rounds, 40 max) + each level's own completion time + the
+   existing overall game timer's total time. Shown ONLY on the final beach
+   scene after Round 20 / Level 4 is completed — never during gameplay. */
+function formatFinalResults(){
+  let rows = `<div class="resultRow resultTotal"><strong>Total Marks:</strong> ${totalMarks} / 40</div>`;
+  for(let lvl=1; lvl<=4; lvl++){
+    const s = levelStats[lvl] || {time:0};
+    rows += `<div class="resultRow"><strong>Level ${lvl} Time:</strong> ${formatTimeMinSec(s.time)}</div>`;
+  }
+  rows += `<div class="resultRow resultTotal"><strong>Total Time:</strong> ${formatTimeMinSec(getElapsedSeconds())}</div>`;
+  return rows;
+}
+
+/* Same final beach/result scene, but for the FAILED (5-wrong) outcome:
+   Total Marks earned so far, then each level up to and including the level
+   that caused the failure with its actual wrong count + time, and "Not
+   completed" for any level never reached. Uses only real saved data —
+   nothing invented. */
+function formatFailResults(failedLevel){
+  let rows = `<div class="resultRow resultTotal"><strong>Total Marks:</strong> ${totalMarks} / 40</div>`;
+  let totalWrong = 0;
+  for(let lvl=1; lvl<=4; lvl++){
+    if(lvl <= failedLevel){
+      const s = levelStats[lvl] || {wrong:0,time:0};
+      totalWrong += s.wrong;
+      rows += `<div class="resultRow"><strong>Level ${lvl}</strong><br>` +
+        `Wrong Answers: ${s.wrong} &nbsp;&nbsp; Time: ${formatTime(s.time)}</div>`;
+    } else {
+      rows += `<div class="resultRow"><strong>Level ${lvl}</strong><br>Not completed</div>`;
+    }
+  }
+  rows += `<div class="resultRow resultTotal"><strong>Total Wrong Answers:</strong> ${wrongCount} / 5</div>`;
+  rows += `<div class="resultRow resultTotal"><strong>Total Time:</strong> ${formatTime(getElapsedSeconds())}</div>`;
+  return rows;
+}
+
+/* ---------------- GAME FAILURE (5 wrong answers in ANY level) ----------------
+   Ends the whole game immediately — the player does NOT continue to the next
+   level and there is no Level 5. Reuses the SAME final beach/result scene as
+   a successful finish, showing FAILED status, marks earned so far, and each
+   reached level's actual wrong count + time ("Not completed" beyond that). */
+function triggerGameFail(levelNum){
+  phase = 'fail';
+  pendingNextLevel = null;
+  saveLevelResult(levelNum); // capture THIS level's real wrong count + time before showing results
+  stopTimer();
+  buildVictoryScene(); // same final beach/result scene used on success
+  document.getElementById('endScreen').classList.remove('hidden');
+  document.getElementById('endScreen').classList.add('fail');
+  document.getElementById('endTitle').textContent = 'FAILED';
+  document.getElementById('endText').innerHTML =
+    `<div class="resultsBox">${formatFailResults(levelNum)}</div>`;
+  document.getElementById('endBtn').textContent = 'PLAY AGAIN';
+  document.getElementById('endBtn').classList.remove('hidden');
+  logGameEvent('GAME_FAILED', { level: levelNum, totalSeconds: getElapsedSeconds(), levelStats });
+}
+
+/* ---------------- TIME UP (20-minute time limit expired) ---------------- */
+function triggerTimeUp(){
+  if(phase === 'success' || phase === 'fail' || phase === 'victory' || phase === 'terminated') return;
+  phase = 'fail';
+  pendingNextLevel = null;
+  saveLevelResult(currentLevel);
+  stopTimer();
+  document.getElementById('questionModal').classList.add('hidden');
+  document.getElementById('puzzleModal').classList.add('hidden');
+  document.getElementById('clueModal').classList.add('hidden');
+  document.getElementById('prompt').classList.add('hidden');
+  buildVictoryScene();
+  document.getElementById('endScreen').classList.remove('hidden');
+  document.getElementById('endScreen').classList.add('fail');
+  document.getElementById('endTitle').textContent = 'TIME UP';
+  document.getElementById('endText').innerHTML =
+    `The 20-minute time limit expired.<div class="resultsBox">${formatFailResults(currentLevel)}</div>`;
+  document.getElementById('endBtn').textContent = 'PLAY AGAIN';
+  document.getElementById('endBtn').classList.remove('hidden');
+  logGameEvent('TIME_UP', { level: currentLevel, totalSeconds: getElapsedSeconds(), levelStats });
+}
+
+/* ---------------- LEVEL TRANSITIONS (levels 1-3 -> next level) ---------------- */
+function triggerLevelSkip(fromLevel){
+  triggerGameFail(fromLevel);
+}
+
+function triggerLevelComplete(levelNum){
+  phase = 'success';
+  saveLevelResult(levelNum);
+  pendingNextLevel = levelNum + 1;
+  document.getElementById('endScreen').classList.remove('hidden');
+  document.getElementById('endScreen').classList.remove('fail');
+
+  if(levelNum === 1){
+    buildBeachScene();
+    document.getElementById('endTitle').textContent = 'CONGRULATION YOUR COMPLETE YOU LEVEL 1';
+    document.getElementById('endText').textContent = 'The final door creaks open onto the night shore. The mysterious forest of Level 2 awaits.';
+  } else if(levelNum === 2){
+    buildPortalScene();
+    document.getElementById('endTitle').textContent = 'LEVEL 2 COMPLETE';
+    document.getElementById('endText').textContent = 'A glowing portal opens in the forest clearing, leading toward the bus of Level 3.';
+  } else if(levelNum === 3){
+    buildSkyPortalScene();
+    document.getElementById('endTitle').textContent = 'LEVEL 3 COMPLETE';
+    document.getElementById('endText').textContent = 'The bus door opens onto open sky — the ship of Level 4 waits below.';
+  }
+  document.getElementById('endBtn').textContent = `CONTINUE TO LEVEL ${pendingNextLevel}`;
+}
+
+/* ---------------- FINAL LEVEL (4) OUTCOMES — unchanged, no Level 5 ---------------- */
+function triggerFinalVictory(){
+  phase = 'victory';
+  pendingNextLevel = null;
+  saveLevelResult(4);
+  stopTimer();
+  /* Part 6: reuse the existing beach/victory scene as the final completion
+     view — it already appears only here, after Level 4 is fully cleared. */
+  buildVictoryScene();
+  document.getElementById('endScreen').classList.remove('hidden');
+  document.getElementById('endScreen').classList.remove('fail');
+  document.getElementById('endTitle').textContent = 'TECH ESCAPE ROOM COMPLETE';
+  /* Final beach-screen results: Total Marks (out of 40) + each level's own
+     completion time + the overall game's total time, built from the
+     player's actual saved gameplay data. Shown only here, after Round 20 /
+     Level 4 is completed — never during normal gameplay. */
+  document.getElementById('endText').innerHTML =
+    `<div class="resultsBox">${formatFinalResults()}</div>`;
+  document.getElementById('endBtn').textContent = 'PLAY AGAIN';
+  document.getElementById('endBtn').classList.remove('hidden');
+  logGameEvent('GAME_COMPLETED', { totalSeconds: getElapsedSeconds(), levelStats });
+}
+
+function triggerFinalFail(){
+  triggerGameFail(4);
+}
+
+function onEndBtn(){
+  if(pendingNextLevel === null){
+    restartWholeGame();
+  } else if(LEVELS[pendingNextLevel]){
+    startLevel(pendingNextLevel);
+  } else {
+    restartLevel(currentLevel);
+  }
+}
+
+function startLevel(levelNum){
+  document.getElementById('endScreen').classList.add('hidden');
+  document.getElementById('endScreen').classList.remove('fail');
+  levelWrongCount = 0;
+  correctCount = 0;
+  sceneryGroup.visible = false;
+  worldGroup.visible = true;
+  loadRound(levelNum, 0);
+}
+
+function restartLevel(levelNum){
+  document.getElementById('endScreen').classList.add('hidden');
+  document.getElementById('endScreen').classList.remove('fail');
+  levelWrongCount = 0;
+  correctCount = 0;
+  sceneryGroup.visible = false;
+  worldGroup.visible = true;
+  loadRound(levelNum, 0);
+}
+
+function restartWholeGame(){
+  document.getElementById('endScreen').classList.add('hidden');
+  document.getElementById('endScreen').classList.remove('fail');
+  wrongCount = 0;
+  levelWrongCount = 0;
+  correctCount = 0;
+  totalMarks = 0; // MARKS: reset only on a full new game
+  levelStats = { 1:{correct:0,wrong:0,time:0}, 2:{correct:0,wrong:0,time:0}, 3:{correct:0,wrong:0,time:0}, 4:{correct:0,wrong:0,time:0} };
+  confettiBits = [];
+  usedQuestionTexts = new Set();
+  gameTerminated = false;
+  sceneryGroup.visible = false;
+  worldGroup.visible = true;
+  loadRound(1, 0);
+  startTimer();
+  logGameEvent('GAME_STARTED', { level: 1, round: 1 });
+}
+
+/* ==================================================================
+   FEATURE 5 — Tab switch / window focus loss immediately ends the session
+================================================================== */
+function onTabViolation(){
+  if(gameTerminated) return;
+  if(phase === 'success' || phase === 'fail' || phase === 'victory' || phase === 'terminated') return;
+
+  gameTerminated = true;
+  stopTimer();
+  phase = 'terminated';
+
+  document.getElementById('questionModal').classList.add('hidden');
+  document.getElementById('puzzleModal').classList.add('hidden');
+  document.getElementById('clueModal').classList.add('hidden');
+  document.getElementById('prompt').classList.add('hidden');
+
+  document.getElementById('endScreen').classList.remove('hidden');
+  document.getElementById('endScreen').classList.add('fail');
+  document.getElementById('endTitle').textContent = 'SESSION ENDED — TAB SWITCH DETECTED';
+  document.getElementById('endText').textContent =
+    `You left the game window, so this session has ended and cannot be resumed. Total time: ${formatTime(getElapsedSeconds())}.`;
+  document.getElementById('endBtn').classList.add('hidden');
+
+  logGameEvent('TAB_SWITCH_VIOLATION', { level: currentLevel, round: currentRound+1, totalSeconds: getElapsedSeconds() });
+}
+
+/* ---------------- INTERSTITIAL SCENES (unchanged) ---------------- */
+function buildBeachScene(){
+  worldGroup.visible = false;
+  sceneryGroup.visible = true;
+  clearGroup(sceneryGroup);
+
+  scene.fog = new THREE.FogExp2(0x0a1622, 0.012);
+  scene.background = new THREE.Color(0x050c16);
+
+  const moonLight = new THREE.DirectionalLight(0xbfd4ff, 0.9);
+  moonLight.position.set(-20,30,-10);
+  sceneryGroup.add(moonLight);
+  const amb = new THREE.AmbientLight(0x30425c, 0.6);
+  sceneryGroup.add(amb);
+
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(3,20,20), new THREE.MeshBasicMaterial({color:0xf3f0e6}));
+  moon.position.set(-40,32,-70);
+  sceneryGroup.add(moon);
+
+  const starGeo = new THREE.BufferGeometry();
+  const starCount = 700;
+  const positions = new Float32Array(starCount*3);
+  for(let i=0;i<starCount;i++){
+    positions[i*3] = (Math.random()-0.5)*220;
+    positions[i*3+1] = Math.random()*80+10;
+    positions[i*3+2] = -Math.random()*180-20;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  sceneryGroup.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color:0xffffff, size:0.5, sizeAttenuation:true })));
+
+  const sand = new THREE.Mesh(new THREE.PlaneGeometry(120,60), new THREE.MeshStandardMaterial({color:0xd8c592, roughness:1}));
+  sand.rotation.x = -Math.PI/2;
+  sand.position.z = 10;
+  sand.receiveShadow = true;
+  sceneryGroup.add(sand);
+
+  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(200,140), new THREE.MeshStandardMaterial({color:0x123244, roughness:.25, metalness:.3}));
+  ocean.rotation.x = -Math.PI/2;
+  ocean.position.z = -50;
+  sceneryGroup.add(ocean);
+
+  for(let i=0;i<8;i++){
+    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.7,0.2,8), new THREE.MeshStandardMaterial({color:0x9a8a6a}));
+    stone.position.set(0,0.1, 20 - i*2.6);
+    sceneryGroup.add(stone);
+  }
+
+  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(3,5,0.4), new THREE.MeshStandardMaterial({color:0x1a120b}));
+  doorFrame.position.set(0,2.5,24);
+  sceneryGroup.add(doorFrame);
+
+  camera.position.set(0,4,32);
+  camera.lookAt(0,2,-10);
+}
+
+function buildPortalScene(){
+  worldGroup.visible = false;
+  sceneryGroup.visible = true;
+  clearGroup(sceneryGroup);
+
+  scene.fog = new THREE.FogExp2(0x0c140c, 0.02);
+  scene.background = new THREE.Color(0x0a120c);
+
+  const moonLight = new THREE.DirectionalLight(0xcfe0ff, 0.7);
+  moonLight.position.set(-16,26,-6);
+  sceneryGroup.add(moonLight);
+  const amb = new THREE.AmbientLight(0x3a4a30, 0.55);
+  sceneryGroup.add(amb);
+
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(2.6,20,20), new THREE.MeshBasicMaterial({color:0xeef3e6}));
+  moon.position.set(30,28,-60);
+  sceneryGroup.add(moon);
+
+  const starGeo = new THREE.BufferGeometry();
+  const starCount = 500;
+  const positions = new Float32Array(starCount*3);
+  for(let i=0;i<starCount;i++){
+    positions[i*3] = (Math.random()-0.5)*200;
+    positions[i*3+1] = Math.random()*70+15;
+    positions[i*3+2] = -Math.random()*160-20;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  sceneryGroup.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color:0xffffff, size:0.45, sizeAttenuation:true })));
+
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(30,32), new THREE.MeshStandardMaterial({color:0x243a24, roughness:1}));
+  ground.rotation.x = -Math.PI/2;
+  ground.receiveShadow = true;
+  sceneryGroup.add(ground);
+
+  for(let a=0;a<Math.PI*2;a += (Math.PI*2)/18){
+    const r = 17 + Math.random()*2;
+    makeTree(sceneryGroup, Math.cos(a)*r, Math.sin(a)*r - 25, 1.1);
+  }
+
+  const pillarMat = new THREE.MeshStandardMaterial({ color:0x555045, roughness:.9 });
+  const leftPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.6,5,8), pillarMat);
+  leftPillar.position.set(-2.2,2.5,-6);
+  const rightPillar = leftPillar.clone();
+  rightPillar.position.set(2.2,2.5,-6);
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(5.2,0.7,0.9), pillarMat);
+  lintel.position.set(0,5.2,-6);
+  const portalMat = new THREE.MeshStandardMaterial({ color:0x8fd9c9, emissive:0x8fd9c9, emissiveIntensity:1.1, transparent:true, opacity:0.6 });
+  const portal = new THREE.Mesh(new THREE.PlaneGeometry(3.6,4.4), portalMat);
+  portal.position.set(0,2.6,-5.9);
+  sceneryGroup.add(leftPillar, rightPillar, lintel, portal);
+
+  camera.position.set(0,3.2,6);
+  camera.lookAt(0,2.6,-6);
+}
+
+function buildSkyPortalScene(){
+  worldGroup.visible = false;
+  sceneryGroup.visible = true;
+  clearGroup(sceneryGroup);
+
+  scene.fog = new THREE.FogExp2(0xbfd9ec, 0.006);
+  scene.background = new THREE.Color(0x9cc6e0);
+
+  const sun = new THREE.DirectionalLight(0xfff3d6, 1.0);
+  sun.position.set(20,30,-10);
+  sceneryGroup.add(sun);
+  const amb = new THREE.AmbientLight(0xcfe3f0, 0.8);
+  sceneryGroup.add(amb);
+
+  const sunSphere = new THREE.Mesh(new THREE.SphereGeometry(3,20,20), new THREE.MeshBasicMaterial({color:0xfff1c9}));
+  sunSphere.position.set(30,26,-70);
+  sceneryGroup.add(sunSphere);
+
+  const cloudMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:1 });
+  for(let i=0;i<26;i++){
+    const cx=(Math.random()-0.5)*140, cz=-20-Math.random()*140, cy=Math.random()*10+2;
+    const cluster = new THREE.Group();
+    for(let k=0;k<3;k++){
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(1.6+Math.random()*1.4,10,10), cloudMat);
+      puff.position.set((Math.random()-0.5)*2.6,(Math.random()-0.5)*0.8,(Math.random()-0.5)*2.6);
+      cluster.add(puff);
+    }
+    cluster.position.set(cx,cy,cz);
+    sceneryGroup.add(cluster);
+  }
+
+  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(3,5,0.4), new THREE.MeshStandardMaterial({color:0x8a9096}));
+  doorFrame.position.set(0,2.5,10);
+  sceneryGroup.add(doorFrame);
+
+  const portalMat = new THREE.MeshStandardMaterial({ color:0x9fd0ff, emissive:0x9fd0ff, emissiveIntensity:1.0, transparent:true, opacity:0.5 });
+  const portal = new THREE.Mesh(new THREE.PlaneGeometry(2.6,4.2), portalMat);
+  portal.position.set(0,2.5,9.8);
+  sceneryGroup.add(portal);
+
+  camera.position.set(0,4,26);
+  camera.lookAt(0,3,-10);
+}
+
+function buildVictoryScene(){
+  worldGroup.visible = false;
+  sceneryGroup.visible = true;
+  clearGroup(sceneryGroup);
+
+  scene.fog = new THREE.FogExp2(0xffe3b0, 0.004);
+  scene.background = new THREE.Color(0xffd9a0);
+
+  const sun = new THREE.DirectionalLight(0xfff3d0, 1.2);
+  sun.position.set(-20,40,20);
+  sceneryGroup.add(sun);
+  const amb = new THREE.AmbientLight(0xffe8c0, 0.9);
+  sceneryGroup.add(amb);
+
+  const sunSphere = new THREE.Mesh(new THREE.SphereGeometry(4,20,20), new THREE.MeshBasicMaterial({color:0xfff6d9}));
+  sunSphere.position.set(-50,20,-80);
+  sceneryGroup.add(sunSphere);
+
+  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(220,160), new THREE.MeshStandardMaterial({color:0x3a7ca0, roughness:.3, metalness:.2}));
+  ocean.rotation.x = -Math.PI/2;
+  ocean.position.z = -40;
+  sceneryGroup.add(ocean);
+
+  const dock = new THREE.Mesh(new THREE.BoxGeometry(4,0.4,20), new THREE.MeshStandardMaterial({color:0x6b4a30}));
+  dock.position.set(0,0.2,0);
+  sceneryGroup.add(dock);
+
+  confettiBits = [];
+  const confettiColors = [0xe0a458,0x6fae7e,0xbfe9e0,0xb2453a,0xffffff];
+  for(let i=0;i<80;i++){
+    const mat = new THREE.MeshStandardMaterial({ color: confettiColors[i%confettiColors.length], side: THREE.DoubleSide });
+    const bit = new THREE.Mesh(new THREE.PlaneGeometry(0.25,0.25), mat);
+    bit.position.set((Math.random()-0.5)*30, 6+Math.random()*14, -6+(Math.random()-0.5)*20);
+    bit.userData.speed = 0.6+Math.random()*0.8;
+    bit.userData.spin = (Math.random()-0.5)*3;
+    sceneryGroup.add(bit);
+    confettiBits.push(bit);
+  }
+
+  camera.position.set(0,4,22);
+  camera.lookAt(0,2,-10);
+}
+
+function buildFinalFailScene(){
+  worldGroup.visible = false;
+  sceneryGroup.visible = true;
+  clearGroup(sceneryGroup);
+
+  scene.fog = new THREE.FogExp2(0x0a0e12, 0.01);
+  scene.background = new THREE.Color(0x070a0d);
+
+  const moonLight = new THREE.DirectionalLight(0x8fa0b0, 0.5);
+  moonLight.position.set(-14,26,-10);
+  sceneryGroup.add(moonLight);
+  const amb = new THREE.AmbientLight(0x252b30, 0.6);
+  sceneryGroup.add(amb);
+
+  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(220,160), new THREE.MeshStandardMaterial({color:0x141d24, roughness:.4, metalness:.15}));
+  ocean.rotation.x = -Math.PI/2;
+  ocean.position.z = -40;
+  sceneryGroup.add(ocean);
+
+  const hullMat = new THREE.MeshStandardMaterial({ color:0x2a2f33, roughness:.6, metalness:.3 });
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(10,4,20), hullMat);
+  hull.position.set(0,1.2,-14);
+  hull.rotation.z = 0.18;
+  sceneryGroup.add(hull);
+
+  camera.position.set(0,5,20);
+  camera.lookAt(0,1,-14);
+}
+
+/* ---------------- LOAD ROUND ---------------- */
+function loadRound(levelNum, idx){
+  currentLevel = levelNum;
+  currentRound = idx;
+  if(idx === 0) levelStartTime = Date.now(); // Part 4: start this level's own clock
+  puzzleSolved = false;
+  collectedCode = null;
+  puzzlePanel = null;
+  clueSlots = [];
+  cluesInspected = { A:false, B:false };
+  const cfg = currentRoundsForLevel()[idx];
+  /* Part 1 fix: Level 3 now shows exactly ONE question per round, drawn
+     from questionPool, same as every other level. The old 3-questions-
+     per-round queue (level3Queue/level3Index) is no longer used to pick
+     multiple questions — level3Index is kept at 0 only so any other code
+     that still reads it (e.g. HUD label) keeps working unchanged. */
+  activeQuestion = pickQuestionForRound(cfg);
+  level3Queue = [];
+  level3Index = 0;
+  LEVELS[levelNum].envBuilder(cfg);
+  phase = 'explore';
+  updateHUD();
+  document.getElementById('hudTitle').textContent = `LEVEL ${levelNum} — ${cfg.name || cfg.floor}`;
+}
+
+/* ---------------- HUD / TOAST ---------------- */
+function updateHUD(){
+  document.getElementById('hudRound').textContent = `${currentRound+1} / 5`;
+  document.getElementById('hudWrong').textContent = `${wrongCount} / 5`;
+  /* ACCESS CODE is intentionally never shown in the HUD — the internal
+     collectedCode / puzzle-solving / answer-checking logic is unchanged,
+     the player just no longer sees the value displayed anywhere. */
+  document.getElementById('hudCodeRow').classList.add('hidden');
+}
+
+let toastTimer = null;
+function showToast(msg, cls){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show ' + cls;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ t.className = cls; }, 1200);
+}
+
+/* ==================================================================
+   FEATURE 7 — GAME TIMER (starts at game start, counts down from 20:00,
+   persists across rounds/levels, stops at victory/fail/time-up or tab termination)
+================================================================== */
+function startTimer(){
+  gameStartTime = Date.now();
+  gameEndTime = null;
+  if(timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(updateTimerDisplay, 500);
+  updateTimerDisplay();
+}
+function stopTimer(){
+  if(timerInterval){ clearInterval(timerInterval); timerInterval = null; }
+  gameEndTime = Date.now();
+  updateTimerDisplay();
+}
+function getElapsedSeconds(){
+  if(gameStartTime === null) return 0;
+  const end = gameEndTime || Date.now();
+  return Math.max(0, Math.floor((end - gameStartTime)/1000));
+}
+function formatTime(totalSeconds){
+  const m = Math.floor(totalSeconds/60).toString().padStart(2,'0');
+  const s = (totalSeconds%60).toString().padStart(2,'0');
+  return `${m}:${s}`;
+}
+/* "XX min XX sec" formatting used only on the final beach results display */
+function formatTimeMinSec(totalSeconds){
+  const total = Math.max(0, Math.floor(totalSeconds||0));
+  const m = Math.floor(total/60);
+  const s = total%60;
+  return `${m} min ${s} sec`;
+}
+function updateTimerDisplay(){
+  const elapsed = getElapsedSeconds();
+  const remaining = Math.max(0, TIME_LIMIT_SECONDS - elapsed);
+  const el = document.getElementById('hudTimer');
+  if(el) el.textContent = formatTime(remaining);
+  if(elapsed >= TIME_LIMIT_SECONDS && !gameEndTime){
+    triggerTimeUp();
+  }
+}
+
+/* ---------------- MOVEMENT / CAMERA ---------------- */
+function updatePlayer(dt){
+  if(phase !== 'explore' && phase !== 'stair'){ isMoving = false; return; }
+
+  const turnSpeed = 2.2, moveSpeed = 4.6;
+  if(keys['a'] || keys['arrowleft']) playerYaw += turnSpeed*dt;
+  if(keys['d'] || keys['arrowright']) playerYaw -= turnSpeed*dt;
+
+  let moveDir = 0;
+  if(keys['w'] || keys['arrowup']) moveDir = 1;
+  if(keys['s'] || keys['arrowdown']) moveDir = -1;
+
+  isMoving = moveDir !== 0;
+  if(isMoving){
+    const forward = new THREE.Vector3(Math.sin(playerYaw), 0, Math.cos(playerYaw));
+    player.position.addScaledVector(forward, moveDir*moveSpeed*dt);
+  }
+  player.position.x = THREE.MathUtils.clamp(player.position.x, -18.5, 18.5);
+  player.position.z = THREE.MathUtils.clamp(player.position.z, -18.5, 18.5);
+  player.rotation.y = playerYaw;
+
+  const promptEl = document.getElementById('prompt');
+  let shown = false;
+  if(phase === 'explore'){
+    if(currentLevel === 3){
+      const nc = nearestClue();
+      if(nc){
+        promptEl.textContent = 'Press E to inspect this clue';
+        promptEl.classList.remove('hidden');
+        shown = true;
+      } else if(puzzlePanel && !puzzleSolved && dist2D(player.position, puzzlePanel.position) < 2.6){
+        promptEl.textContent = 'Press E to activate the program panel';
+        promptEl.classList.remove('hidden');
+        shown = true;
+      }
+    }
+    if(!shown && nearestDoor()){
+      promptEl.textContent = 'Press E to try this door';
+      promptEl.classList.remove('hidden');
+      shown = true;
+    }
+  }
+  if(!shown) promptEl.classList.add('hidden');
+
+  if(phase === 'stair' && stairMesh){
+    const rounds = currentRoundsForLevel();
+    if(stairMode === 'climb'){
+      const halfWidth = 1.3, runLen = 7.2, riseTotal = 2.56;
+      const localP = stairMesh.worldToLocal(player.position.clone());
+      if(localP.x > -halfWidth && localP.x < halfWidth && localP.z < 1.0 && localP.z > -(runLen+1.3)){
+        const progress = THREE.MathUtils.clamp((-localP.z)/runLen, 0, 1);
+        const targetY = progress*riseTotal;
+        player.position.y = THREE.MathUtils.lerp(player.position.y, targetY, 0.25);
+        if(progress >= 0.85 && currentRound < rounds.length - 1){
+          loadRound(currentLevel, currentRound + 1);
+        }
+      } else {
+        player.position.y = THREE.MathUtils.lerp(player.position.y, 0, 0.2);
+      }
+    } else {
+      if(dist2D(player.position, stairMesh.position) < 2.4 && currentRound < rounds.length - 1){
+        loadRound(currentLevel, currentRound + 1);
+      }
+    }
+  }
+}
+
+function updateLimbs(t){
+  if(!limbs) return;
+  if(isMoving){
+    const swing = Math.sin(t*9)*0.55;
+    limbs.leftLeg.rotation.x = swing;
+    limbs.rightLeg.rotation.x = -swing;
+    limbs.leftArm.rotation.x = -swing*0.8;
+    limbs.rightArm.rotation.x = swing*0.8;
+  } else {
+    limbs.leftLeg.rotation.x = THREE.MathUtils.lerp(limbs.leftLeg.rotation.x, 0, 0.2);
+    limbs.rightLeg.rotation.x = THREE.MathUtils.lerp(limbs.rightLeg.rotation.x, 0, 0.2);
+    limbs.leftArm.rotation.x = THREE.MathUtils.lerp(limbs.leftArm.rotation.x, 0, 0.2);
+    limbs.rightArm.rotation.x = THREE.MathUtils.lerp(limbs.rightArm.rotation.x, 0, 0.2);
+  }
+}
+
+function updateCamera(dt){
+  if(phase === 'success' || phase === 'victory') return;
+  const behind = new THREE.Vector3(Math.sin(playerYaw), 0, Math.cos(playerYaw)).multiplyScalar(-camDist);
+  const targetPos = new THREE.Vector3(player.position.x + behind.x, player.position.y + camHeight, player.position.z + behind.z);
+  camera.position.lerp(targetPos, 1 - Math.pow(0.001, dt));
+  const lookAt = new THREE.Vector3(player.position.x, player.position.y + 1.3, player.position.z);
+  camera.lookAt(lookAt);
+}
+
+/* ---------------- ANIMATE ---------------- */
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  updatePlayer(dt);
+  updateLimbs(t);
+  updateCamera(dt);
+
+  if(flickerLight){
+    flickerLight.intensity = 1.75 + Math.sin(t*7)*0.15 + (Math.random()<0.02 ? -0.4 : 0);
+  }
+  ghostBits.forEach(g=>{
+    g.position.y = g.userData.baseY + Math.sin(t*0.6 + g.userData.phase)*0.4;
+    g.position.x += Math.sin(t*0.2+g.userData.phase)*0.002;
+    g.material.opacity = 0.2 + Math.sin(t*1.3+g.userData.phase)*0.1;
+  });
+
+  if(phase === 'victory' && confettiBits.length){
+    confettiBits.forEach(b=>{
+      b.position.y -= b.userData.speed*dt;
+      b.rotation.z += b.userData.spin*dt;
+      b.rotation.x += b.userData.spin*0.5*dt;
+      if(b.position.y < -1){
+        b.position.y = 18 + Math.random()*4;
+        b.position.x = (Math.random()-0.5)*30;
+      }
+    });
+  }
+
+  renderer.render(scene, camera);
+}
+
+function onResize(){
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+init();
+</script>
+</body>
+</html>
